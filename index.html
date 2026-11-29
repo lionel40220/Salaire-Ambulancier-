@@ -16,102 +16,96 @@
   <button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button>
 </header>
 <nav class="tabs" aria-label="Navigation principale">
-  <button class="tab active" data-tab="home">Résumé</button>
-  <button class="tab" data-tab="days">Journées</button>
-  <button class="tab" data-tab="simulation">Simulation</button>
+  <button class="tab active" data-tab="calendar">Calendrier</button>
+  <button class="tab" data-tab="cycles">Cycles</button>
   <button class="tab" data-tab="compare">Bulletin</button>
+  <button class="tab" data-tab="routes">Carnets de route</button>
   <button class="tab" data-tab="settings">Réglages</button>
 </nav>
 <main>
-  <section id="home" class="panel active">
-    <div class="hero">
-      <div class="eyebrow">NET ESTIMÉ DU MOIS</div>
-      <div id="homeNet" class="hero-number">0,00 €</div>
-      <p>Estimation indicative · à comparer avec ton bulletin</p>
-      <label class="month-label">Mois de paie <input id="homeMonth" type="month"></label>
+<section id="calendar" class="panel active">
+  <div class="hero">
+    <div class="eyebrow">NET ESTIMÉ DU MOIS</div><div id="homeNet" class="hero-number">0,00 €</div>
+    <p>Estimation indicative · calcul mensuel selon les journées et paramètres enregistrés</p>
+    <label class="month-label">Mois de paie <input id="homeMonth" type="month"></label>
+  </div>
+  <div class="statgrid">
+    <article class="stat"><small>Heures saisies</small><strong id="homeHours">0 h</strong></article>
+    <article class="stat"><small>HS 25 % / 50 %</small><strong id="homeOvertime">0 h</strong></article>
+    <article class="stat"><small>Brut estimé</small><strong id="homeGross">0,00 €</strong></article>
+  </div>
+  <div class="calendar-head">
+    <button id="prevMonth" class="secondary" aria-label="Mois précédent">‹</button>
+    <h2 id="calendarTitle">Calendrier</h2>
+    <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
+  </div>
+  <div class="calendar-grid" id="calendarGrid"></div>
+  <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span></div>
+  <div class="button-row"><button id="newDay" class="primary">＋ Ajouter une journée</button><button class="secondary" data-go="cycles">Gérer le cycle</button></div>
+  <div id="dayEditor" class="card hidden">
+    <div class="section-head"><h3 id="editorTitle">Nouvelle journée</h3><button id="closeEditor" class="textbtn">Fermer</button></div>
+    <div class="formgrid">
+      <label>Date<input id="fDate" type="date" required></label>
+      <label>Type de journée<select id="fStatus"><option value="work">Travail</option><option value="leave">Congé payé</option><option value="sick">Arrêt de travail</option><option value="rest">Repos / non travaillé</option></select></label>
+      <label>Début<input id="fStart" type="time" value="08:00"></label>
+      <label>Fin<input id="fEnd" type="time" value="17:00"></label>
+      <label>Pause non payée (minutes)<input id="fBreak" type="number" min="0" step="5" value="30"></label>
+      <label>TTE (heures)<input id="fTte" type="number" min="0" step="0.25" placeholder="Auto si vide"></label>
+      <label>JF — compte<input id="fJf" type="number" min="0" step="1" value="0"></label>
+      <label>PLT — repas unique<input id="fPlt" type="number" min="0" step="1" value="0"></label>
+      <label>P.EXT — repas extérieur<input id="fPext" type="number" min="0" step="1" value="0"></label>
+      <label>AS — prime UPH<input id="fAs" type="number" min="0" step="1" value="0"></label>
+      <label>GPJ/N — prime de garde<input id="fGpj" type="number" min="0" step="1" value="0"></label>
+      <label>Dim/Fer — compte<input id="fDimfer" type="number" min="0" step="1" value="0"></label>
+      <label>Maj HJF — heures<input id="fMajHjf" type="number" min="0" step="0.25" value="0"></label>
+      <label>Dépassement 12 h<input id="fDep12" type="number" min="0" step="1" value="0"></label>
+      <label>CP J — jour CP<input id="fCpJ" type="number" min="0" step="1" value="0"></label>
     </div>
-    <div class="statgrid">
-      <article class="stat"><small>Heures saisies</small><strong id="homeHours">0 h</strong></article>
-      <article class="stat"><small>HS 25 % / 50 %</small><strong id="homeOvertime">0 h</strong></article>
-      <article class="stat"><small>Brut estimé</small><strong id="homeGross">0,00 €</strong></article>
+    <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
+    <div class="button-row right"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer la journée</button></div>
+  </div>
+  <div class="section-head"><h2>Simulation du mois</h2><span class="muted" id="homeCount"></span></div>
+  <div class="card"><div class="result-line"><span>Salaire brut estimé</span><b id="simGross">0,00 €</b></div><div class="result-line"><span>Cotisations estimées</span><b id="simDeductions">− 0,00 €</b></div><div class="result-line"><span>Repas ext. hors brut</span><b id="simReimburse">+ 0,00 €</b></div><div class="result-line grand"><span>Net estimé</span><b id="simNet">0,00 €</b></div></div>
+  <div class="card"><h3>Journées du mois</h3><div id="allDays" class="list"></div></div>
+  <button id="printPdf" class="secondary full">Imprimer le calendrier / enregistrer en PDF</button>
+  <div class="notice">Le net affiché est une estimation mensuelle, pas un net officiel par journée. Les calculs de paie restent ceux du modèle initial et doivent être vérifiés avec le bulletin.</div>
+</section>
+<section id="cycles" class="panel">
+  <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles de paie</h2>
+  <div class="card">
+    <div class="formgrid">
+      <label>Durée du cycle<select id="cycleWeeks"><option value="4">4 semaines</option><option value="5">5 semaines</option></select></label>
+      <label>Date de début du cycle<input id="cycleStart" type="date"></label>
     </div>
-    <div class="section-head"><h2>Raccourcis</h2></div>
-    <div class="button-row">
-      <button class="primary" data-go="days">＋ Ajouter une journée</button>
-      <button class="secondary" data-go="simulation">Voir le calcul</button>
-    </div>
-    <div class="notice"><b>Important :</b> cette application reproduit les principaux paramètres et formules repérés dans ton classeur. Certaines formules du classeur sont ambiguës ou semblent contenir des références décalées. Les points concernés sont signalés dans « Calculs & limites ». Ce n’est ni un bulletin officiel ni une garantie de conformité de la paie.</div>
-    <div class="section-head"><h2>Dernières saisies</h2><span id="homeCount" class="muted">0 journée</span></div>
-    <div id="recentDays" class="list empty">Aucune journée saisie.</div>
-  </section>
-
-  <section id="days" class="panel">
-    <div class="section-head section-head-wrap">
-      <div><div class="eyebrow">SAISIE DU TEMPS ET DES PRIMES</div><h2>Journées travaillées</h2></div>
-      <button id="newDay" class="primary">＋ Ajouter</button>
-    </div>
-    <div id="dayEditor" class="card hidden">
-      <div class="section-head"><h3 id="editorTitle">Nouvelle journée</h3><button id="closeEditor" class="textbtn">Fermer</button></div>
-      <div class="formgrid">
-        <label>Date<input id="fDate" type="date" required></label>
-        <label>Début<input id="fStart" type="time" value="08:00"></label>
-        <label>Fin<input id="fEnd" type="time" value="17:00"></label>
-        <label>Pause non payée (minutes)<input id="fBreak" type="number" min="0" step="5" value="30"></label>
-        <label class="wide">TTE — temps de travail effectif (heures)
-          <input id="fTte" type="number" min="0" step="0.25" placeholder="Calculé avec début, fin et pause si laissé vide">
-        </label>
-        <label>JF — jour férié (compte)<input id="fJf" type="number" min="0" step="1" value="0"></label>
-        <label>PLT — repas unique (compte)<input id="fPlt" type="number" min="0" step="1" value="0"></label>
-        <label>P.EXT — repas extérieur (compte)<input id="fPext" type="number" min="0" step="1" value="0"></label>
-        <label>AS — prime UPH (compte)<input id="fAs" type="number" min="0" step="1" value="0"></label>
-        <label>GPJ/N — prime de garde (compte)<input id="fGpj" type="number" min="0" step="1" value="0"></label>
-        <label>Dim/Fer — dimanche ou férié (compte)<input id="fDimfer" type="number" min="0" step="1" value="0"></label>
-        <label>Maj HJF — heures majorées férié<input id="fMajHjf" type="number" min="0" step="0.25" value="0"></label>
-        <label>Dépassement 12 h (compte)<input id="fDep12" type="number" min="0" step="1" value="0"></label>
-        <label>CP J — jour CP pour ajustement hebdo<input id="fCpJ" type="number" min="0" step="1" value="0"></label>
-      </div>
-      <label>Note<textarea id="fNote" rows="2" placeholder="Ex. garde SAMU, mission longue, correction d'horaire…"></textarea></label>
-      <div class="button-row right"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer</button></div>
-    </div>
-    <div class="subhead"><h3>Journées du mois sélectionné</h3><span id="dayMonthLabel" class="muted"></span></div>
-    <div id="allDays" class="list empty">Aucune journée saisie.</div>
-    <div class="section-head"><h2>Ajustements par semaine</h2></div>
-    <p class="muted smalltext">Le classeur ajoute 35 h pour une semaine complète de congé et réduit le seuil hebdomadaire de 7 h par JF et de 5,8 h par CP J. Vérifie ces ajustements avant de te fier au résultat.</p>
-    <div class="week-add">
-      <label>Semaine à ajouter (choisis une date de cette semaine)<input id="leaveWeekDate" type="date"></label>
-      <button id="addLeaveWeek" class="secondary">＋ Ajouter une semaine complète de congé</button>
-    </div>
-    <div id="weekSettings" class="week-list"></div>
-  </section>
-
-  <section id="simulation" class="panel">
-    <div class="eyebrow">DÉTAIL DU CALCUL</div><h2>Simulation du salaire</h2>
-    <label class="month-label standalone">Mois de paie <input id="simMonth" type="month"></label>
-    <div class="card result-card">
-      <div class="result-line"><span>Salaire brut estimé</span><b id="simGross">0,00 €</b></div>
-      <div class="result-line"><span>Cotisations estimées</span><b id="simDeductions">− 0,00 €</b></div>
-      <div class="result-line"><span>Repas ext. / GPJ (hors brut)</span><b id="simReimburse">+ 0,00 €</b></div>
-      <div class="result-line grand"><span>Net estimé</span><b id="simNet">0,00 €</b></div>
-    </div>
-    <div class="card"><h3>Composition du brut</h3><div id="grossBreakdown" class="breakdown"></div></div>
-    <div class="card"><h3>Cotisations estimées</h3><div id="deductionBreakdown" class="breakdown"></div></div>
-    <div class="card"><h3>Détail des heures par semaine</h3><div id="weekBreakdown" class="breakdown"></div></div>
-    <div class="notice"><b>Limites connues :</b> les seuils d'heures supplémentaires sont calculés semaine par semaine sur les saisies du mois. Pour une semaine chevauchant deux mois, saisis toutes les journées de cette semaine et contrôle le résultat. Le classeur contient aussi des formules de congés et de CP J dont certaines références semblent incohérentes ; l'application les expose avec des ajustements modifiables plutôt que de masquer l'incertitude.</div>
-    <button id="printPdf" class="primary full">Exporter / Imprimer en PDF</button>
-  </section>
-
-  <section id="compare" class="panel">
-    <div class="eyebrow">VÉRIFICATION DE LA PAIE</div><h2>Comparer avec ton bulletin</h2>
-    <div class="card">
-      <label>Net payé sur le bulletin (€)<input id="slipNet" type="number" step="0.01" placeholder="Ex. 2 140,50"></label>
-      <label>Brut du bulletin (€)<input id="slipGross" type="number" step="0.01" placeholder="Facultatif"></label>
-      <label>Total cotisations du bulletin (€)<input id="slipDeductions" type="number" step="0.01" placeholder="Facultatif"></label>
-      <div class="button-row right"><button id="compareBtn" class="primary">Comparer</button></div>
-      <div id="comparison" class="comparison muted">Saisis les montants du bulletin pour calculer les écarts.</div>
-    </div>
-    <div class="notice">Un écart est un point à examiner, pas automatiquement une erreur de l'employeur. Les rubriques du bulletin peuvent avoir des assiettes, plafonds ou régularisations qui ne figurent pas dans le classeur.</div>
-  </section>
-
+    <button id="saveCycle" class="primary full">Enregistrer le cycle</button>
+    <p class="muted smalltext" id="cycleSummary">Définis le début et la durée de ton cycle de paie.</p>
+  </div>
+  <div class="card"><h3>Semaines du cycle</h3><p class="muted smalltext">Tu peux déclarer une semaine entière de congé ou un nombre de jours CP. Les jours de congé et d'arrêt peuvent aussi être ajoutés directement au calendrier.</p><div id="cycleWeeksList" class="week-list"></div></div>
+  <div class="card"><h3>Congés et arrêts</h3><p class="muted smalltext">Ajoute les congés ou arrêts dans le calendrier, en sélectionnant « Congé payé » ou « Arrêt de travail » pour chaque journée. Les dates restent modifiables individuellement.</p><button class="secondary full" data-go="calendar">Ouvrir le calendrier</button></div>
+</section>
+<section id="compare" class="panel">
+  <div class="eyebrow">VÉRIFICATION DE LA PAIE</div><h2>Bulletin de salaire</h2>
+  <div class="card">
+    <label>Photo ou fichier du bulletin<input id="slipPhoto" type="file" accept="image/*,application/pdf" capture="environment"></label>
+    <p class="muted smalltext">La photo peut être consultée sur ton téléphone. La reconnaissance automatique du texte n'est pas garantie par le navigateur ; vérifie et saisis les montants lus avant comparaison.</p>
+    <label>Net payé (€)<input id="slipNet" type="number" step="0.01" placeholder="Ex. 2 140,50"></label>
+    <label>Brut (€)<input id="slipGross" type="number" step="0.01" placeholder="Facultatif"></label>
+    <label>Total cotisations (€)<input id="slipDeductions" type="number" step="0.01" placeholder="Facultatif"></label>
+    <div class="button-row right"><button id="compareBtn" class="primary">Comparer au calcul</button></div>
+    <div id="comparison" class="comparison muted">Saisis les montants du bulletin pour calculer les écarts.</div>
+  </div>
+  <div class="notice">Un écart est un point à examiner, pas automatiquement une erreur. Les rubriques du bulletin peuvent avoir des assiettes, plafonds ou régularisations qui ne figurent pas dans le classeur. Aucune correction de réglage ne sera appliquée sans ton accord.</div>
+</section>
+<section id="routes" class="panel">
+  <div class="eyebrow">IMPORT DU CARNET DE ROUTE</div><h2>Carnets de route</h2>
+  <div class="card">
+    <label>Photo de la semaine<input id="routePhoto" type="file" accept="image/*" capture="environment"></label>
+    <div id="routePreview" class="photo-preview hidden"></div>
+    <p class="muted smalltext">Importe une photo nette de ton carnet. L'application conserve la saisie manuelle comme solution de vérification : les horaires, pauses, repas, gardes, congés et arrêts doivent être contrôlés avant validation. Cette version ne dispose pas encore d'un moteur OCR embarqué fiable hors ligne.</p>
+    <label>Texte / informations à reprendre<textarea id="routeNotes" rows="4" placeholder="Tu peux recopier les horaires reconnus ou noter les éléments à saisir…"></textarea></label>
+    <button id="routeToCalendar" class="primary full">Aller au calendrier pour saisir et valider les journées</button>
+  </div>
+</section>
   <section id="settings" class="panel">
     <div class="eyebrow">PARAMÈTRES REPRIS DU CLASSEUR</div><h2>Réglages de paie</h2>
     <div class="card">
@@ -184,9 +178,9 @@
       <p class="source-note">Classeur source analysé : <b>SALAIRE Ambulancier.xlsx</b> · feuille de référence : <b>SALAIRE - REF</b>.</p>
     </div>
   </section>
+
 </main>
 <footer>SALAIRE Ambulancier · application personnelle · données locales</footer>
 <script src="./salary-core.js"></script>
 <script src="./app.js"></script>
-</body>
-</html>
+</body></html>

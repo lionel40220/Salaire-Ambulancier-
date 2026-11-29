@@ -53,3 +53,28 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
   .hero p,.muted{color:#444!important}.hero-number{color:#111!important}.eyebrow{color:#333!important}
   .result-line,.breakdown-row{border-color:#ddd!important}
 }
+
+/* Calendrier mensuel */
+.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 10px}
+.calendar-head h2{margin:0;text-transform:capitalize;text-align:center;font-size:18px}
+.calendar-head button{min-width:42px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.cal-weekday{text-align:center;color:var(--muted);font-size:11px;font-weight:800;padding:7px 0}
+.cal-cell{min-width:0;min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);padding:7px 4px;text-align:left;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.cal-cell b{font-size:14px}
+.cal-cell small{font-size:9px;line-height:1.15;overflow-wrap:anywhere}
+.cal-cell.work{border-color:#267e70;background:color-mix(in srgb,#267e70 15%,var(--panel))}
+.cal-cell.leave{border-color:#b38a42;background:color-mix(in srgb,#b38a42 15%,var(--panel))}
+.cal-cell.sick{border-color:#b65b5b;background:color-mix(in srgb,#b65b5b 15%,var(--panel))}
+.cal-cell.rest{border-color:#627482;background:color-mix(in srgb,#627482 12%,var(--panel))}
+.cal-cell.cal-empty{border:0;background:transparent;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 2px;color:var(--muted);font-size:11px}
+.legend span:nth-child(1){color:#59c7b7}.legend span:nth-child(2){color:#d4aa64}.legend span:nth-child(3){color:#ff7b7b}
+.photo-preview{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+.photo-preview img{display:block;width:100%;max-height:360px;object-fit:contain;border-radius:8px}
+@media(max-width:540px){
+ .cal-cell{min-height:54px;padding:5px 3px;border-radius:8px}
+ .cal-cell b{font-size:12px}.cal-cell small{font-size:8px}
+ .calendar-grid{gap:3px}
+ .calendar-head h2{font-size:16px}
+}
