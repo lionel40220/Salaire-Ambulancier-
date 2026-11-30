@@ -41,33 +41,32 @@
     const last=new Date(first.getFullYear(),first.getMonth()+1,0,12);
     return start<=last&&end>=first;
   }
-  function calculate(days,weekSettings,settings,month){
+  function calculate(days,weekSettings,settings,month,range,absences){
     const s={...DEFAULTS,...(settings||{})};
-    const monthDays=(days||[]).filter(d=>!month||String(d.date||"").startsWith(month));
+    const inRange=d=>range?d>=range.start&&d<=range.end:(!month||String(d||"").startsWith(month));
+    const source=(days||[]).filter(d=>inRange(d.date));
+    const cpAbsenceDays=[];
+    (absences||[]).filter(a=>a.type==="Congés payés").forEach(a=>{
+      const cur=new Date(a.start+"T12:00:00"),last=new Date(a.end+"T12:00:00");
+      while(cur<=last){const key=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;if(inRange(key)&&cur.getDay()!==0)cpAbsenceDays.push(key);cur.setDate(cur.getDate()+1)}
+    });
+    const monthDays=[...source];
     const groups={};
-    monthDays.forEach(d=>{
-      const key=isoWeek(d.date);
-      if(!groups[key])groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0};
-      const g=groups[key];g.days.push(d);
-      g.tte+=Number(d.tte)||0;g.jf+=Number(d.jf)||0;g.cpj+=Number(d.cpj)||0;
-      for(const k of ["plt","pext","as","gpj","dimfer","majHjf","dep12"])g[k]+=Number(d[k])||0;
-    });
-    Object.keys(weekSettings||{}).forEach(key=>{
-      if(weekOverlapsMonth(key,month)&&!groups[key])
-        groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0};
-    });
+    const ensure=key=>groups[key]||(groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0,absenceCpDays:0});
+    monthDays.forEach(d=>{const key=isoWeek(d.date),g=ensure(key);g.days.push(d);g.tte+=Number(d.tte)||0;g.jf+=Number(d.jf)||0;g.cpj+=Number(d.cpj)||0;for(const k of ["plt","pext","as","gpj","dimfer","majHjf","dep12"])g[k]+=Number(d[k])||0});
+    cpAbsenceDays.forEach(date=>{const g=ensure(isoWeek(date));g.cpj+=1;g.absenceCpDays+=1});
+    Object.keys(weekSettings||{}).forEach(key=>{if(!range&&weekOverlapsMonth(key,month)&&!groups[key])ensure(key)});
     let ot25Hours=0,ot50Hours=0,nonMajHours=0,cpDays=0;
     const weeks=Object.values(groups).sort((a,b)=>a.key.localeCompare(b.key)).map(g=>{
       const w=(weekSettings||{})[g.key]||{};
-      const leaveWeeks=Math.max(0,Number(w.leaveWeeks)||0);
-      const extraCpDays=Math.max(0,Number(w.extraCpDays)||0);
+      const absenceFullWeeks=Math.floor(g.absenceCpDays/6),absenceExtraDays=g.absenceCpDays%6;
+      const leaveWeeks=Math.max(0,Number(w.leaveWeeks)||0)+absenceFullWeeks;
+      const extraCpDays=Math.max(0,Number(w.extraCpDays)||0)+absenceExtraDays;
       const paidCpDays=leaveWeeks*s.leaveDays+extraCpDays;
       const totalHours=g.tte+leaveWeeks*s.leaveHours;
       const reducedThreshold=s.threshold-g.jf*s.jfReduction-g.cpj*s.cpReduction;
       const h25=Math.max(0,Math.min(totalHours-s.threshold,s.threshold150-s.threshold));
       const h50=Math.max(0,totalHours-s.threshold150);
-      // Reproduction prudente de la formule Excel de HS non majorées.
-      // Le classeur peut produire des valeurs négatives ; elles sont ramenées à zéro ici.
       const hNon=Math.max(0,Math.min(totalHours,s.threshold)-reducedThreshold);
       ot25Hours+=h25;ot50Hours+=h50;nonMajHours+=hNon;cpDays+=paidCpDays;
       return {...g,leaveWeeks,extraCpDays,paidCpDays,totalHours,reducedThreshold,h25,h50,hNon};
@@ -78,23 +77,11 @@
     const cpDeduction=cpDays*s.cpDed,cpIndemnity=cpDays*s.cpPay;
     const seniorityBase=s.base+ot25Pay+ot50Pay+nonMajPay;
     const seniorityPay=seniorityBase*s.seniority/100;
-    const items={
-      base:s.base,cpIndemnity,cpDeduction,ot25Pay,ot50Pay,nonMajPay,seniorityPay,
-      pltPay:counts.plt*s.plt,asPay:counts.as*s.as,gpjPay:counts.gpj*s.gpj,
-      dimferPay:counts.dimfer*s.dimfer,majHjfPay:counts.majHjf*s.majHjf,dep12Pay:counts.dep12*s.dep12
-    };
-    const gross=Object.values(items).reduce((a,b)=>a+b,0);
-    const deductions={
-      disability:gross*s.disability/100,health:s.health,ret1:gross*s.ret1/100,
-      ret2:gross*s.ret2/100,ret3:gross*s.ret3/100,dialogue:gross*s.dialogue/100,
-      csg1:gross*s.csg1/100,csg2:gross*s.csg2/100,
-      hsExemption:-(ot25Pay+ot50Pay)*s.hsExempt/100
-    };
-    const totalDeductions=Object.values(deductions).reduce((a,b)=>a+b,0);
-    const reimbursement=counts.pext*s.pext;
-    const net=gross-totalDeductions+reimbursement;
-    return {monthDays,weeks,counts,ot25Hours,ot50Hours,nonMajHours,cpDays,items,deductions,
-      ot25Pay,ot50Pay,nonMajPay,gross,totalDeductions,reimbursement,net,totalHours:monthDays.reduce((a,d)=>a+(Number(d.tte)||0),0)};
+    const items={base:s.base,cpIndemnity,cpDeduction,ot25Pay,ot50Pay,nonMajPay,seniorityPay,pltPay:counts.plt*s.plt,asPay:counts.as*s.as,gpjPay:counts.gpj*s.gpj,dimferPay:counts.dimfer*s.dimfer,majHjfPay:counts.majHjf*s.majHjf,dep12Pay:counts.dep12*s.dep12};
+    const gross=s.base+cpIndemnity-cpDeduction+ot25Pay+ot50Pay+nonMajPay+seniorityPay+items.pltPay+items.asPay+items.gpjPay+items.dimferPay+items.majHjfPay+items.dep12Pay;
+    const deductions={disability:gross*s.disability/100,health:s.health,ret1:gross*s.ret1/100,ret2:gross*s.ret2/100,ret3:gross*s.ret3/100,dialogue:gross*s.dialogue/100,csg1:gross*s.csg1/100,csg2:gross*s.csg2/100,hsExemption:-(ot25Pay+ot50Pay)*s.hsExempt/100};
+    const totalDeductions=Object.values(deductions).reduce((a,b)=>a+b,0),reimbursement=counts.pext*s.pext,net=gross-totalDeductions+reimbursement;
+    return {monthDays,weeks,counts,ot25Hours,ot50Hours,nonMajHours,cpDays,items,deductions,ot25Pay,ot50Pay,nonMajPay,gross,totalDeductions,reimbursement,net,totalHours:monthDays.reduce((a,d)=>a+(Number(d.tte)||0),0)};
   }
   const api={DEFAULTS,isoWeek,weekMondayFromKey,hoursFromTimes,calculate};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;

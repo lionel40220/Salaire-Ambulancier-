@@ -1,160 +1,55 @@
-(()=> {
+(()=>{
 "use strict";
-const $=id=>document.getElementById(id), Core=window.SalaryCore;
-const STORAGE="salaireAmbulancierDataV1";
-const defaultData=()=>({days:[],weekSettings:{},settings:{...Core.DEFAULTS},slip:{},cycle:{weeks:4,start:""}});
-let data;
-try{data=JSON.parse(localStorage.getItem(STORAGE))||defaultData()}catch{data=defaultData()}
-if(!Array.isArray(data.days))data.days=[];
-data.weekSettings=data.weekSettings||{};data.settings={...Core.DEFAULTS,...(data.settings||{})};
-data.slip=data.slip||{};data.cycle=data.cycle||{weeks:4,start:""};
-let editingId=null;
-const money=n=>(Number(n)||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
-const val=id=>Number($(id).value)||0;
+const $=id=>document.getElementById(id), Core=window.SalaryCore, STORAGE="salaireAmbulancierDataV1";
+const isoLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today=()=>isoLocal(new Date()), money=n=>(Number(n)||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}), val=id=>Number($(id)?.value)||0;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function month(){return $("homeMonth").value}
+const defaultData=()=>({days:[],weekSettings:{},settings:{...Core.DEFAULTS},slip:{},cycles:[],absences:[],activeCycleId:null});
+let data;try{data=JSON.parse(localStorage.getItem(STORAGE))||defaultData()}catch{data=defaultData()}
+data.days=Array.isArray(data.days)?data.days:[];data.weekSettings=data.weekSettings||{};data.settings={...Core.DEFAULTS,...(data.settings||{})};data.slip=data.slip||{};data.cycles=Array.isArray(data.cycles)?data.cycles:[];data.absences=Array.isArray(data.absences)?data.absences:[];
+// Migration douce de l'ancien cycle unique vers la nouvelle liste annuelle.
+if(!data.cycles.length&&data.cycle?.start){const weeks=Number(data.cycle.weeks)||4,s=new Date(data.cycle.start+"T12:00:00"),e=new Date(s);e.setDate(e.getDate()+weeks*7-1);data.cycles.push({id:"cycle-legacy",name:"Cycle 1",start:data.cycle.start,end:isoLocal(e)});data.activeCycleId="cycle-legacy"}
+let editingId=null,editingAbsenceId=null,editingCycleId=null;
+function activeCycle(){return data.cycles.find(c=>c.id===data.activeCycleId)||data.cycles[0]||null}
+function cycleDays(c=activeCycle()){return c?data.days.filter(d=>d.date>=c.start&&d.date<=c.end):[]}
+function cycleRange(c=activeCycle()){return c?{start:c.start,end:c.end}:null}
+function dayHours(d){return (d.status||"work")==="work"&&d.start&&d.end?Core.hoursFromTimes(d.start,d.end,d.break):Number(d.tte)||0}
+function compute(c=activeCycle()) {const range=cycleRange(c); if(!range){const z=Core.calculate([],{},data.settings,"");return {...z,gross:0,net:0,totalDeductions:0,reimbursement:0,totalHours:0,ot25Hours:0,ot50Hours:0,nonMajHours:0}};const calcDays=data.days.map(d=>{const h=holidayFor(d.date),worked=(d.status||"work")==="work",tte=dayHours(d),dep12=worked?Math.round(Math.max(0,tte-12)*4):0;return {...d,tte,dep12,jf:h?(worked?"X":1):Number(d.jf)||0}});const seen=new Set(calcDays.map(d=>d.date));const cur=new Date(range.start+"T12:00:00"),last=new Date(range.end+"T12:00:00");while(cur<=last){const key=isoLocal(cur);if(holidayFor(key)&&!seen.has(key))calcDays.push({date:key,status:"rest",tte:0,jf:1});cur.setDate(cur.getDate()+1)}return Core.calculate(calcDays,data.weekSettings,data.settings,"",range,data.absences)}
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));render()}catch(e){alert("Stockage local indisponible ou plein. Exporte une sauvegarde JSON.")}}
 function switchTab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));if(id==="calendar")render();window.scrollTo({top:0,behavior:"smooth"})}
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
-function selectedDays(){return data.days.filter(d=>!month()||String(d.date||"").startsWith(month()))}
-function compute(){return Core.calculate(data.days,data.weekSettings,data.settings,month())}
-function dayStatus(d){return ({work:"Travail",leave:"Congé",sick:"Arrêt",rest:"Repos"})[d.status||"work"]}
-function dayCard(d,actions=true){
- const date=new Date(d.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"short"});
- const info=d.status==="work"||!d.status?`${Number(d.tte||0).toFixed(2)} h · PLT ${d.plt||0} · P.EXT ${d.pext||0} · Garde ${d.gpj||0}`:dayStatus(d);
- return `<article class="dayitem"><div><b>${date} · ${dayStatus(d)}</b><small>${esc(info)}${d.note?" · "+esc(d.note):""}</small></div>${actions?`<div class="day-actions"><button data-edit="${esc(d.id)}">Modifier</button><button data-delete="${esc(d.id)}" aria-label="Supprimer">×</button></div>`:""}</article>`;
-}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
+function dayStatus(d){return ({work:"Travail",leave:"Congé payé",sick:"Arrêt",rest:"Repos"})[d.status||"work"]||"Travail"}
+function parseClock(v){let s=String(v||"").replace(/\D/g,"");if(!s)return "";if(s.length<=2)s=s.padStart(2,"0")+"00";else if(s.length===3)s="0"+s;else s=s.slice(-4);const h=Number(s.slice(0,2)),m=Number(s.slice(2));return h<=23&&m<=59?`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`:""}
+function bindClock(id){const el=$(id);if(!el)return;el.type="text";el.inputMode="numeric";el.placeholder="Ex. 0730";el.maxLength=5;if(el.dataset.clockBound)return;el.dataset.clockBound="1";el.addEventListener("blur",()=>{const v=parseClock(el.value);if(v)el.value=v})}
+function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;return new Date(y,month-1,day)}
+function holidays(y){const fixed=[[1,1,"Jour de l’An"],[5,1,"Fête du Travail"],[5,8,"Victoire 1945"],[7,14,"Fête nationale"],[8,15,"Assomption"],[11,1,"Toussaint"],[11,11,"Armistice"],[12,25,"Noël"]];const out={};fixed.forEach(([m,d,n])=>out[`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`]=n);const e=easterSunday(y);[[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]].forEach(([offset,n])=>{const x=new Date(e);x.setDate(x.getDate()+offset);out[isoLocal(x)]=n});return out}
+function holidayFor(date){return holidays(Number(date.slice(0,4)))[date]||""}
+function absenceFor(date){return data.absences.find(a=>date>=a.start&&date<=a.end)||null}
+function displayDay(d){const date=new Date(d.date+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"short"});const meal=d.meal||((d.plt>0)?"PLT":(d.pext>0)?"Ext":"");const info=d.status==="work"||!d.status?`${dayHours(d).toFixed(2)} h${meal?" · "+meal:""}`:dayStatus(d);return `<article class="dayitem"><div><b>${date} · ${dayStatus(d)}</b><small>${esc(info)}${holidayFor(d.date)?" · "+esc(holidayFor(d.date)):""}${d.note?" · "+esc(d.note):""}</small></div><div class="day-actions"><button data-edit="${esc(d.id)}">Modifier</button><button data-delete="${esc(d.id)}" aria-label="Supprimer">×</button></div></article>`}
 function dateKey(y,m,d){return `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`}
-function renderCalendar(){
- const [y,m]=month().split("-").map(Number), first=new Date(y,m-1,1), daysIn=new Date(y,m,0).getDate();
- $("calendarTitle").textContent=first.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
- const labels=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
- let html=labels.map(x=>`<div class="cal-weekday">${x}</div>`).join("");
- const offset=(first.getDay()+6)%7;
- for(let i=0;i<offset;i++)html+='<div class="cal-cell cal-empty"></div>';
- for(let d=1;d<=daysIn;d++){
-   const date=dateKey(y,m-1,d),entry=data.days.find(x=>x.date===date);
-   const status=entry?(entry.status||"work"):"none";
-   const summary=entry?(status==="work"?`${Number(entry.tte||0).toLocaleString("fr-FR")} h`:dayStatus(entry)):"";
-   html+=`<button class="cal-cell ${status}" data-date="${date}"><b>${d}</b><small>${esc(summary)}</small>${entry&&status==="work"?`<small>${entry.gpj? "Garde":""}${entry.plt?" Repas":""}</small>`:""}</button>`;
- }
- $("calendarGrid").innerHTML=html;
-}
-function render(){
- const r=compute(),ds=selectedDays();
- $("homeNet").textContent=money(r.net);$("homeGross").textContent=money(r.gross);
- $("homeHours").textContent=r.totalHours.toFixed(2)+" h";
- $("homeOvertime").textContent=(r.ot25Hours+r.ot50Hours).toFixed(2)+" h";
- $("homeCount").textContent=ds.length+" journée"+(ds.length>1?"s":"");
- $("simGross").textContent=money(r.gross);$("simDeductions").textContent="− "+money(r.totalDeductions);
- $("simReimburse").textContent="+ "+money(r.reimbursement);$("simNet").textContent=money(r.net);
- const sorted=[...ds].sort((a,b)=>a.date.localeCompare(b.date));
- $("allDays").className="list"+(sorted.length?"":" empty");
- $("allDays").innerHTML=sorted.map(d=>dayCard(d,true)).join("")||"Aucune journée saisie pour ce mois.";
- renderCalendar();renderCycle();
- const slip=data.slip||{};
- if($("slipNet") && document.activeElement!==$("slipNet"))$("slipNet").value=slip.net??"";
- if($("slipGross") && document.activeElement!==$("slipGross"))$("slipGross").value=slip.gross??"";
- if($("slipDeductions") && document.activeElement!==$("slipDeductions"))$("slipDeductions").value=slip.deductions??"";
-}
-function openEditor(d,date){
- editingId=d?.id||null;$("editorTitle").textContent=editingId?"Modifier la journée":"Nouvelle journée";
- const fields={Date:"date",Status:"status",Start:"start",End:"end",Break:"break",Tte:"tte",Jf:"jf",Plt:"plt",Pext:"pext",As:"as",Gpj:"gpj",Dimfer:"dimfer",MajHjf:"majHjf",Dep12:"dep12",CpJ:"cpj",Note:"note"};
- const defaults={date:date||new Date().toISOString().slice(0,10),status:"work",start:"08:00",end:"17:00",break:30,tte:"",jf:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0,cpj:0,note:""};
- Object.entries(fields).forEach(([suffix,key])=>{$("f"+suffix).value=d?.[key]??defaults[key]});
- $("dayEditor").classList.remove("hidden");$("dayEditor").scrollIntoView({behavior:"smooth",block:"start"});
-}
+function renderCalendar(){const month=$("homeMonth").value,[y,m]=month.split("-").map(Number),first=new Date(y,m-1,1),daysIn=new Date(y,m,0).getDate();$("calendarTitle").textContent=first.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});let html=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"].map(x=>`<div class="cal-weekday">${x}</div>`).join("");for(let i=0;i<(first.getDay()+6)%7;i++)html+='<div class="cal-cell cal-empty"></div>';for(let d=1;d<=daysIn;d++){const date=dateKey(y,m-1,d),entry=data.days.find(x=>x.date===date),abs=absenceFor(date),status=entry?(entry.status||"work"):abs?(abs.type==="Congés payés"?"leave":"sick"):"none",hol=holidayFor(date),worked=!!entry&&(entry.status||"work")==="work",meal=entry?.meal||(entry?.plt>0?"PLT":entry?.pext>0?"Ext":""),details=entry?`${dayHours(entry).toLocaleString("fr-FR")} h`:abs?abs.type:"";const bits=[details,meal,hol?`${hol}${worked?" · travaillé":" · non travaillé"}`:"",date===""?"":""];html+=`<button class="cal-cell ${status} ${hol?"holiday":""} ${date.endsWith("-05-01")?"mayday":""}" data-date="${date}"><b>${d}</b><small>${esc(bits.filter(Boolean).join(" · "))}</small></button>`}$("calendarGrid").innerHTML=html;}
+function render(){const c=activeCycle(),r=compute(c),ds=cycleDays(c);$("homeNet").textContent=money(r.net);$("homeGross").textContent=money(r.gross);if($("homeNetSummary"))$("homeNetSummary").textContent=money(r.net);$("homeHours").textContent=r.totalHours.toFixed(2)+" h";$("homeOt25").textContent=r.ot25Hours.toFixed(2)+" h";$("homeOt50").textContent=r.ot50Hours.toFixed(2)+" h";$("homeCount").textContent=c?`${c.name} · ${c.start} → ${c.end}`:"Aucun cycle sélectionné";$("simGross").textContent=money(r.gross);$("simDeductions").textContent="− "+money(r.totalDeductions);$("simReimburse").textContent="+ "+money(r.reimbursement);$("simNet").textContent=money(r.net);const list=[...ds].sort((a,b)=>a.date.localeCompare(b.date));$("allDays").innerHTML=list.map(displayDay).join("")||"Aucune journée saisie dans ce cycle.";$("allDays").className="list";renderCalendar();renderCycles();const slip=data.slip||{};if($("slipNet")&&document.activeElement!==$("slipNet"))$("slipNet").value=slip.net??"";if($("slipGross")&&document.activeElement!==$("slipGross"))$("slipGross").value=slip.gross??"";if($("slipDeductions")&&document.activeElement!==$("slipDeductions"))$("slipDeductions").value=slip.deductions??""}
+function openEditor(d,date){editingId=d?.id||null;$("editorTitle").textContent=editingId?"Modifier la journée":"Nouvelle journée";const fields={Date:"date",Status:"status",Start:"start",End:"end",Break:"break",Plt:"plt",Pext:"pext",As:"as",Gpj:"gpj",Dimfer:"dimfer",MajHjf:"majHjf",Meal:"meal",Note:"note"};const defaults={date:date||today(),status:"work",start:"08:00",end:"17:00",break:30,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,cpj:0,meal:"",note:""};Object.entries(fields).forEach(([suffix,key])=>$("f"+suffix).value=d?.[key]??defaults[key]);if(d&&!d.meal)$("fMeal").value=Number(d.plt)>0?"PLT":Number(d.pext)>0?"Ext":"";bindClock("fStart");bindClock("fEnd");$("dayEditor").classList.remove("hidden");$("dayEditor").scrollIntoView({behavior:"smooth",block:"start"})}
 function closeEditor(){$("dayEditor").classList.add("hidden");editingId=null}
 $("newDay").onclick=()=>openEditor();$("closeEditor").onclick=closeEditor;$("cancelDay").onclick=closeEditor;
 $("calendarGrid").addEventListener("click",e=>{const b=e.target.closest("[data-date]");if(b){const d=data.days.find(x=>x.date===b.dataset.date);openEditor(d,b.dataset.date)}});
-$("allDays").addEventListener("click",e=>{
- const edit=e.target.dataset.edit,del=e.target.dataset.delete;
- if(edit){const d=data.days.find(x=>x.id===edit);if(d)openEditor(d)}
- if(del&&confirm("Supprimer cette journée ?")){data.days=data.days.filter(x=>x.id!==del);persist()}
-});
-$("saveDay").onclick=()=>{
- const date=$("fDate").value;if(!date){alert("Choisis une date.");return}
- const status=$("fStatus").value,start=$("fStart").value,end=$("fEnd").value,brk=val("fBreak");
- let tte=$("fTte").value.trim()===""?Core.hoursFromTimes(start,end,brk):val("fTte");
- if(status!=="work")tte=0;
- const d={id:editingId||String(Date.now()),date,status,start,end,break:brk,tte,
- jf:val("fJf"),plt:val("fPlt"),pext:val("fPext"),as:val("fAs"),gpj:val("fGpj"),
- dimfer:val("fDimfer"),majHjf:val("fMajHjf"),dep12:val("fDep12"),
- cpj:status==="leave"?Math.max(1,val("fCpJ")):val("fCpJ"),note:$("fNote").value};
- if(editingId)data.days=data.days.map(x=>x.id===editingId?d:x);else data.days.push(d);
- closeEditor();persist();
-};
-function renderCycle(){
- const weeks=Number(data.cycle.weeks)||4,start=data.cycle.start;
- $("cycleWeeks").value=String(weeks);$("cycleStart").value=start||"";
- if(!start){$("cycleSummary").textContent="Définis le début et la durée de ton cycle de paie."; $("cycleWeeksList").innerHTML='<div class="empty">Renseigne la date de début du cycle pour afficher les semaines.</div>';return}
- const end=new Date(start+"T12:00:00");end.setDate(end.getDate()+weeks*7-1);
- $("cycleSummary").textContent=`Cycle du ${new Date(start+"T12:00:00").toLocaleDateString("fr-FR")} au ${end.toLocaleDateString("fr-FR")} · ${weeks} semaines`;
- let html="";
- for(let i=0;i<weeks;i++){
-  const monday=new Date(start+"T12:00:00");monday.setDate(monday.getDate()+i*7);
-  const key=Core.isoWeek(monday.toISOString().slice(0,10)),w=data.weekSettings[key]||{};
-  const dateEnd=new Date(monday);dateEnd.setDate(dateEnd.getDate()+6);
-  const count=data.days.filter(d=>d.date>=monday.toISOString().slice(0,10)&&d.date<=dateEnd.toISOString().slice(0,10));
-  html+=`<div class="week-card"><div class="week-card-head"><b>Semaine ${i+1} · ${key}</b><span class="muted">${count.length} jour(s) saisi(s)</span></div><div class="formgrid">
-  <label>Semaine complète CP<input type="number" min="0" max="1" step="1" data-week="${key}" data-field="leaveWeeks" value="${Number(w.leaveWeeks)||0}"></label>
-  <label>Jours CP supplémentaires<input type="number" min="0" step="0.5" data-week="${key}" data-field="extraCpDays" value="${Number(w.extraCpDays)||0}"></label>
-  </div><div class="week-metrics">${count.filter(d=>d.status==="work"||!d.status).reduce((a,d)=>a+(Number(d.tte)||0),0).toFixed(2)} h de travail saisies · ${count.filter(d=>d.status==="leave").length} congé(s) · ${count.filter(d=>d.status==="sick").length} arrêt(s)</div></div>`;
- }
- $("cycleWeeksList").innerHTML=html;
-}
-$("saveCycle").onclick=()=>{data.cycle={weeks:Number($("cycleWeeks").value),start:$("cycleStart").value};persist()};
-$("cycleWeeksList").addEventListener("change",e=>{
- const el=e.target;if(!el.dataset.week)return;const k=el.dataset.week,f=el.dataset.field;
- if(!data.weekSettings[k])data.weekSettings[k]={};data.weekSettings[k][f]=Math.max(0,Number(el.value)||0);persist();
-});
-function shiftMonth(delta){const d=new Date(month()+"-01T12:00:00");d.setMonth(d.getMonth()+delta);$("homeMonth").value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;render()}
-$("prevMonth").onclick=()=>shiftMonth(-1);$("nextMonth").onclick=()=>shiftMonth(1);
-const settingMap={
- sBase:"base",sRate:"rate",sSeniority:"seniority",sOt25:"ot25",sOt50:"ot50",sNonMaj:"nonMaj",
- sPlt:"plt",sPext:"pext",sAs:"as",sGpj:"gpj",sDimfer:"dimfer",sMajHjf:"majHjf",sDep12:"dep12",
- sCpDed:"cpDed",sCpPay:"cpPay",sThreshold:"threshold",sThreshold150:"threshold150",
- sJfReduction:"jfReduction",sCpReduction:"cpReduction",sLeaveHours:"leaveHours",sLeaveDays:"leaveDays",
- sDisability:"disability",sHealth:"health",sRet1:"ret1",sRet2:"ret2",sRet3:"ret3",
- sDialogue:"dialogue",sCsg1:"csg1",sCsg2:"csg2",sHsExempt:"hsExempt"
-};
-function loadSettings(){Object.entries(settingMap).forEach(([id,k])=>$(id).value=data.settings[k])}
-$("saveSettings").onclick=()=>{Object.entries(settingMap).forEach(([id,k])=>data.settings[k]=val(id));persist();alert("Paramètres enregistrés.")};
-$("resetSettings").onclick=()=>{if(confirm("Remettre les paramètres d'origine du classeur ?")){data.settings={...Core.DEFAULTS};loadSettings();persist()}};
-$("compareBtn").onclick=()=>{
- const r=compute(),net=Number($("slipNet").value),gross=$("slipGross").value===""?null:Number($("slipGross").value),ded=$("slipDeductions").value===""?null:Number($("slipDeductions").value);
- if($("slipNet").value===""){alert("Saisis au moins le net payé du bulletin.");return}
- data.slip={net:$("slipNet").value,gross:$("slipGross").value,deductions:$("slipDeductions").value};persist();
- const diff=net-r.net;
- $("comparison").innerHTML=`Net estimé : <b>${money(r.net)}</b><br>Net bulletin : <b>${money(net)}</b><br>Écart bulletin − estimation : <b>${money(diff)}</b>${gross===null?"":`<br>Écart brut : <b>${money(gross-r.gross)}</b>`}${ded===null?"":`<br>Écart cotisations : <b>${money(ded-r.totalDeductions)}</b>`}<br><small>${Math.abs(diff)>20?"Écart à examiner : vérifie les rubriques et les paramètres avant toute correction.":"Écart limité : vérifie tout de même les rubriques du bulletin."}</small>`;
-};
-$("slipPhoto").addEventListener("change",e=>{const f=e.target.files?.[0];if(f)alert("Document sélectionné. Pour cette version, relève les montants sur la photo puis saisis-les ci-dessous. Le fichier n'est pas envoyé sur un serveur.")});
-$("routePhoto").addEventListener("change",e=>{
- const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);
- $("routePreview").innerHTML=`<img alt="Aperçu du carnet de route" src="${url}"><p class="muted smalltext">${esc(f.name)} · aperçu temporaire, non sauvegardé</p>`;
- $("routePreview").classList.remove("hidden");
-});
-$("routeToCalendar").onclick=()=>switchTab("calendar");
-function download(name,blob){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
-$("exportJson").onclick=()=>download("SALAIRE_Ambulancier_sauvegarde.json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
-$("importJson").onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v.days)||!v.settings)throw Error("format");data={...defaultData(),...v,settings:{...Core.DEFAULTS,...v.settings}};persist();loadSettings();alert("Sauvegarde importée.")}catch{alert("Fichier JSON invalide ou incomplet.")}finally{e.target.value=""}};
-$("clearAll").onclick=()=>{if(confirm("Effacer toutes les journées, les réglages hebdomadaires et les comparaisons enregistrés sur cet appareil ?")){data=defaultData();loadSettings();persist();$("comparison").textContent="Saisis les montants du bulletin pour calculer les écarts."}};
-function excelXml(){
- const r=compute(),days=[["Date","Type","Début","Fin","Pause min","TTE h","JF","PLT","P.EXT","AS","GPJ/N","Dim/Fer","Maj HJF h","Dépassement 12 h","CP J","Note"],...selectedDays().map(d=>[d.date,dayStatus(d),d.start,d.end,d.break,d.tte,d.jf,d.plt,d.pext,d.as,d.gpj,d.dimfer,d.majHjf,d.dep12,d.cpj,d.note||""])];
- const sim=[["Rubrique","Montant (€)"],["Salaire brut",r.gross],["Cotisations estimées",r.totalDeductions],["Repas ext. hors brut",r.reimbursement],["Net estimé",r.net],["Heures HS 25 %",r.ot25Hours],["Heures HS 50 %",r.ot50Hours],["Heures non majorées",r.nonMajHours],["Jours CP retenus",r.cpDays]];
- const settings=[["Paramètre","Valeur"],...Object.entries(data.settings)];
- const x=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
- const sheet=(name,rows)=>`<Worksheet ss:Name="${name}"><Table>${rows.map(row=>"<Row>"+row.map(v=>`<Cell><Data ss:Type="${typeof v==="number"?"Number":"String"}">${x(v)}</Data></Cell>`).join("")+"</Row>").join("")}</Table></Worksheet>`;
- return `<?xml version="1.0" encoding="UTF-8"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet("Journées",days)}${sheet("Simulation",sim)}${sheet("Paramètres",settings)}</Workbook>`;
-}
-$("exportExcel").onclick=()=>download("SALAIRE_Ambulancier_"+month()+".xls",new Blob([excelXml()],{type:"application/vnd.ms-excel;charset=utf-8"}));
-$("printPdf").onclick=()=>window.print();$("exportPdfSettings").onclick=()=>{switchTab("calendar");window.print()};
-$("themeToggle").onclick=()=>{document.documentElement.classList.toggle("light");localStorage.setItem("salaryTheme",document.documentElement.classList.contains("light")?"light":"dark")};
-if(localStorage.getItem("salaryTheme")==="light")document.documentElement.classList.add("light");
-const now=new Date(),thisMonth=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
-$("homeMonth").value=thisMonth;$("homeMonth").onchange=render;
-if(data.cycle.start){$("cycleStart").value=data.cycle.start;$("cycleWeeks").value=String(data.cycle.weeks||4)}
-loadSettings();render();
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+$("allDays").addEventListener("click",e=>{const edit=e.target.dataset.edit,del=e.target.dataset.delete;if(edit){const d=data.days.find(x=>x.id===edit);if(d)openEditor(d)}if(del&&confirm("Supprimer cette journée ?")){data.days=data.days.filter(x=>x.id!==del);persist()}});
+$("saveDay").onclick=()=>{const date=$("fDate").value;if(!date){alert("Choisis une date.");return}const status=$("fStatus").value,start=parseClock($("fStart").value),end=parseClock($("fEnd").value),brk=val("fBreak");if(status==="work"&&(!start||!end)){alert("Saisis des horaires valides, par exemple 0730 et 1830.");return}const tte=status==="work"?Core.hoursFromTimes(start,end,brk):0,excess=Math.max(0,tte-12),meal=$("fMeal").value;const d={id:editingId||String(Date.now()),date,status,start,end,break:brk,tte,jf:holidayFor(date)?(status==="work"?"X":1):0,plt:meal==="PLT"?1:0,pext:meal==="Ext"?1:0,meal,as:val("fAs"),gpj:val("fGpj"),dimfer:val("fDimfer"),majHjf:val("fMajHjf"),dep12:Math.round(excess*4),cpj:status==="leave"?1:0,note:$("fNote").value};if(editingId)data.days=data.days.map(x=>x.id===editingId?d:x);else data.days.push(d);closeEditor();persist()};
+// Gestion de plusieurs cycles, dates et absences exclusivement dans cet onglet.
+function renderCycles(){const sel=$("activeCycle");if(sel){sel.innerHTML=data.cycles.map(c=>`<option value="${esc(c.id)}" ${c.id===data.activeCycleId?"selected":""}>${esc(c.name)} (${c.start} → ${c.end})</option>`).join("");sel.value=activeCycle()?.id||""}const list=$("cyclesList");if(list)list.innerHTML=data.cycles.map(c=>`<div class="week-card"><div class="week-card-head"><b>${esc(c.name)}</b><span>${c.start} → ${c.end}</span></div><div class="button-row"><button class="secondary" data-cycle-select="${esc(c.id)}">Sélectionner</button><button class="secondary" data-cycle-edit="${esc(c.id)}">Modifier</button><button class="danger" data-cycle-delete="${esc(c.id)}">Supprimer</button></div></div>`).join("")||'<p class="muted">Aucun cycle créé.</p>';const abs=$("absencesList");if(abs)abs.innerHTML=data.absences.map(a=>`<div class="week-card"><b>${esc(a.type)}</b><div class="muted smalltext">${a.start} → ${a.end}</div><div class="button-row"><button class="secondary" data-absence-edit="${esc(a.id)}">Modifier</button><button class="secondary" data-absence-delete="${esc(a.id)}">Supprimer</button></div></div>`).join("")||'<p class="muted">Aucune absence enregistrée.</p>'}
+function setCycleEndFromStart(){const start=$("cycleStart").value;if(!start)return;const d=new Date(start+"T12:00:00");d.setDate(d.getDate()+(Number($("cycleWeeks").value)||4)*7-1);$("cycleEnd").value=isoLocal(d)}
+function clearCycleForm(){editingCycleId=null;$("cycleName").value="Cycle "+(data.cycles.length+1);$("cycleWeeks").value="4";$("cycleStart").value="";$("cycleEnd").value=""}
+$("cycleStart").addEventListener("change",setCycleEndFromStart);$("cycleWeeks").addEventListener("change",setCycleEndFromStart);
+$("saveCycle").onclick=()=>{const start=$("cycleStart").value,end=$("cycleEnd").value,name=$("cycleName").value.trim()||`Cycle ${data.cycles.length+1}`;if(!start||!end||end<start){alert("Vérifie les dates de début et de fin du cycle.");return}const c={id:editingCycleId||String(Date.now()),name,start,end};if(editingCycleId)data.cycles=data.cycles.map(x=>x.id===editingCycleId?c:x);else data.cycles.push(c);data.cycles.sort((a,b)=>a.start.localeCompare(b.start));data.activeCycleId=c.id;clearCycleForm();persist()};
+$("activeCycle")?.addEventListener("change",e=>{data.activeCycleId=e.target.value;persist()});$("cyclesList")?.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=data.cycles.find(x=>x.id===(b.dataset.cycleSelect||b.dataset.cycleEdit||b.dataset.cycleDelete));if(!c)return;if(b.dataset.cycleSelect){data.activeCycleId=c.id;persist()}else if(b.dataset.cycleEdit){editingCycleId=c.id;$("cycleName").value=c.name;$("cycleStart").value=c.start;$("cycleEnd").value=c.end;$("cycleWeeks").value=(Math.round((new Date(c.end+"T12:00:00")-new Date(c.start+"T12:00:00"))/86400000)+1)<=28?"4":"5";$("cycleName").focus()}else if(b.dataset.cycleDelete&&confirm("Supprimer ce cycle ? Les journées ne seront pas supprimées.")){data.cycles=data.cycles.filter(x=>x.id!==c.id);if(data.activeCycleId===c.id)data.activeCycleId=data.cycles[0]?.id||null;persist()}});
+$("saveAbsence").onclick=()=>{const type=$("absenceType").value,start=$("absenceStart").value,end=$("absenceEnd").value;if(!start||!end||end<start){alert("Vérifie les dates de l'absence.");return}const a={id:editingAbsenceId||String(Date.now()),type,start,end};if(editingAbsenceId)data.absences=data.absences.map(x=>x.id===editingAbsenceId?a:x);else data.absences.push(a);editingAbsenceId=null;$("absenceStart").value="";$("absenceEnd").value="";persist()};
+$("absencesList")?.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=data.absences.find(x=>x.id===(b.dataset.absenceEdit||b.dataset.absenceDelete));if(!a)return;if(b.dataset.absenceEdit){editingAbsenceId=a.id;$("absenceType").value=a.type;$("absenceStart").value=a.start;$("absenceEnd").value=a.end}else if(b.dataset.absenceDelete&&confirm("Supprimer cette absence ?")){data.absences=data.absences.filter(x=>x.id!==a.id);persist()}});
+function shiftMonth(delta){const d=new Date($("homeMonth").value+"-01T12:00:00");d.setMonth(d.getMonth()+delta);$("homeMonth").value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;render()}$("prevMonth").onclick=()=>shiftMonth(-1);$("nextMonth").onclick=()=>shiftMonth(1);
+const settingMap={sBase:"base",sRate:"rate",sSeniority:"seniority",sOt25:"ot25",sOt50:"ot50",sNonMaj:"nonMaj",sPlt:"plt",sPext:"pext",sAs:"as",sGpj:"gpj",sDimfer:"dimfer",sMajHjf:"majHjf",sDep12:"dep12",sCpDed:"cpDed",sCpPay:"cpPay",sThreshold:"threshold",sThreshold150:"threshold150",sJfReduction:"jfReduction",sCpReduction:"cpReduction",sLeaveHours:"leaveHours",sLeaveDays:"leaveDays",sDisability:"disability",sHealth:"health",sRet1:"ret1",sRet2:"ret2",sRet3:"ret3",sDialogue:"dialogue",sCsg1:"csg1",sCsg2:"csg2",sHsExempt:"hsExempt"};function loadSettings(){Object.entries(settingMap).forEach(([id,k])=>{if($(id))$(id).value=data.settings[k]})}
+$("saveSettings").onclick=()=>{Object.entries(settingMap).forEach(([id,k])=>data.settings[k]=val(id));persist();alert("Paramètres enregistrés.")};$("resetSettings").onclick=()=>{if(confirm("Remettre les paramètres de SALAIRE - REF ?")){data.settings={...Core.DEFAULTS};loadSettings();persist()}};
+$("compareBtn").onclick=()=>{const r=compute(),net=Number($("slipNet").value),gross=$("slipGross").value===""?null:Number($("slipGross").value),ded=$("slipDeductions").value===""?null:Number($("slipDeductions").value);if($("slipNet").value===""){alert("Saisis au moins le net payé du bulletin.");return}data.slip={net:$("slipNet").value,gross:$("slipGross").value,deductions:$("slipDeductions").value};persist();$("comparison").innerHTML=`Net estimé : <b>${money(r.net)}</b><br>Net bulletin : <b>${money(net)}</b><br>Écart bulletin − estimation : <b>${money(net-r.net)}</b>${gross===null?"":`<br>Écart brut : <b>${money(gross-r.gross)}</b>`}${ded===null?"":`<br>Écart cotisations : <b>${money(ded-r.totalDeductions)}</b>`}`};
+$("slipPhoto").addEventListener("change",e=>{if(e.target.files?.[0])alert("Photo sélectionnée. La lecture automatique OCR hors ligne n'est pas intégrée dans cette version.")});$("routePhoto").addEventListener("change",e=>{const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);$("routePreview").innerHTML=`<img alt="Aperçu du carnet de route" src="${url}"><p>${esc(f.name)} · aperçu temporaire</p>`;$("routePreview").classList.remove("hidden")});$("routeToCalendar").onclick=()=>switchTab("calendar");
+function download(name,blob){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}$("exportJson").onclick=()=>download("SALAIRE_Ambulancier_sauvegarde.json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));$("importJson").onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v.days)||!v.settings)throw Error();data={...defaultData(),...v,settings:{...Core.DEFAULTS,...v.settings},cycles:v.cycles||data.cycles,absences:v.absences||[]};persist();loadSettings();alert("Sauvegarde importée.")}catch{alert("Fichier JSON invalide ou incomplet.")}finally{e.target.value=""}};$("clearAll").onclick=()=>{if(confirm("Effacer toutes les journées, cycles, absences et réglages enregistrés sur cet appareil ?")){data=defaultData();loadSettings();clearCycleForm();persist()}};
+function excelXml(){const r=compute(),c=activeCycle(),days=[["Date","Type","Début","Fin","Pause min","TTE h","Repas","Jour férié","Dépassement 12 h","Note"],...cycleDays(c).map(d=>[d.date,dayStatus(d),d.start,d.end,d.break,d.tte,d.meal||"",holidayFor(d.date),Math.max(0,(Number(d.tte)||0)-12),d.note||""])],sim=[["Rubrique","Montant / heures"],["Salaire brut",r.gross],["Cotisations estimées",r.totalDeductions],["Repas ext. hors brut",r.reimbursement],["Net estimé",r.net],["Heures HS 25 %",r.ot25Hours],["Heures HS 50 %",r.ot50Hours],["Heures non majorées",r.nonMajHours]];const x=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");const sheet=(n,rows)=>`<Worksheet ss:Name="${n}"><Table>${rows.map(row=>"<Row>"+row.map(v=>`<Cell><Data ss:Type="${typeof v==="number"?"Number":"String"}">${x(v)}</Data></Cell>`).join("")+"</Row>").join("")}</Table></Worksheet>`;return `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet("Journées",days)}${sheet("Simulation",sim)}</Workbook>`}$("exportExcel").onclick=()=>download("SALAIRE_Ambulancier_cycle.xls",new Blob([excelXml()],{type:"application/vnd.ms-excel;charset=utf-8"}));$("printPdf").onclick=()=>window.print();$("exportPdfSettings").onclick=()=>{switchTab("calendar");window.print()};$("themeToggle").onclick=()=>{document.documentElement.classList.toggle("light");localStorage.setItem("salaryTheme",document.documentElement.classList.contains("light")?"light":"dark")};if(localStorage.getItem("salaryTheme")==="light")document.documentElement.classList.add("light");
+const now=new Date();$("homeMonth").value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;$("homeMonth").onchange=render;$("activeCycle")?.addEventListener("change",()=>render());loadSettings();clearCycleForm();render();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
 })();

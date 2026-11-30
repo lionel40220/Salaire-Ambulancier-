@@ -25,63 +25,50 @@
 <main>
 <section id="calendar" class="panel active">
   <div class="hero">
-    <div class="eyebrow">NET ESTIMÉ DU MOIS</div><div id="homeNet" class="hero-number">0,00 €</div>
-    <p>Estimation indicative · calcul mensuel selon les journées et paramètres enregistrés</p>
-    <label class="month-label">Mois de paie <input id="homeMonth" type="month"></label>
+    <div class="eyebrow">NET ESTIMÉ DU CYCLE SÉLECTIONNÉ</div><div id="homeNet" class="hero-number">0,00 €</div>
+    <p>Estimation indicative · calcul selon les dates du cycle sélectionné</p>
+    <label class="month-label">Mois affiché <input id="homeMonth" type="month"></label>
+    <label>Cycle de paie <select id="activeCycle"></select></label>
   </div>
-  <div class="statgrid">
-    <article class="stat"><small>Heures saisies</small><strong id="homeHours">0 h</strong></article>
-    <article class="stat"><small>HS 25 % / 50 %</small><strong id="homeOvertime">0 h</strong></article>
-    <article class="stat"><small>Brut estimé</small><strong id="homeGross">0,00 €</strong></article>
-  </div>
+  
   <div class="calendar-head">
     <button id="prevMonth" class="secondary" aria-label="Mois précédent">‹</button>
     <h2 id="calendarTitle">Calendrier</h2>
     <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
   </div>
   <div class="calendar-grid" id="calendarGrid"></div>
-  <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span></div>
+  <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span><span>● Jour férié</span></div>
+  <div class="card"><h3>Récapitulatif du cycle</h3><div class="statgrid"><article class="stat"><small>Heures effectuées</small><strong id="homeHours">0 h</strong></article><article class="stat"><small>Heures supplémentaires 25 %</small><strong id="homeOt25">0 h</strong></article><article class="stat"><small>Heures supplémentaires 50 %</small><strong id="homeOt50">0 h</strong></article><article class="stat"><small>Salaire brut</small><strong id="homeGross">0,00 €</strong></article><article class="stat"><small>Salaire net</small><strong id="homeNetSummary">0,00 €</strong></article></div></div>
   <div class="button-row"><button id="newDay" class="primary">＋ Ajouter une journée</button><button class="secondary" data-go="cycles">Gérer le cycle</button></div>
   <div id="dayEditor" class="card hidden">
     <div class="section-head"><h3 id="editorTitle">Nouvelle journée</h3><button id="closeEditor" class="textbtn">Fermer</button></div>
     <div class="formgrid">
       <label>Date<input id="fDate" type="date" required></label>
       <label>Type de journée<select id="fStatus"><option value="work">Travail</option><option value="leave">Congé payé</option><option value="sick">Arrêt de travail</option><option value="rest">Repos / non travaillé</option></select></label>
-      <label>Début<input id="fStart" type="time" value="08:00"></label>
-      <label>Fin<input id="fEnd" type="time" value="17:00"></label>
+      <label>Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 0730" value="0800"></label>
+      <label>Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1830" value="1700"></label>
       <label>Pause non payée (minutes)<input id="fBreak" type="number" min="0" step="5" value="30"></label>
-      <label>TTE (heures)<input id="fTte" type="number" min="0" step="0.25" placeholder="Auto si vide"></label>
-      <label>JF — compte<input id="fJf" type="number" min="0" step="1" value="0"></label>
-      <label>PLT — repas unique<input id="fPlt" type="number" min="0" step="1" value="0"></label>
-      <label>P.EXT — repas extérieur<input id="fPext" type="number" min="0" step="1" value="0"></label>
+      <label>Repas<select id="fMeal"><option value="">Aucun repas</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
       <label>AS — prime UPH<input id="fAs" type="number" min="0" step="1" value="0"></label>
       <label>GPJ/N — prime de garde<input id="fGpj" type="number" min="0" step="1" value="0"></label>
       <label>Dim/Fer — compte<input id="fDimfer" type="number" min="0" step="1" value="0"></label>
       <label>Maj HJF — heures<input id="fMajHjf" type="number" min="0" step="0.25" value="0"></label>
-      <label>Dépassement 12 h<input id="fDep12" type="number" min="0" step="1" value="0"></label>
-      <label>CP J — jour CP<input id="fCpJ" type="number" min="0" step="1" value="0"></label>
     </div>
     <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
     <div class="button-row right"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer la journée</button></div>
   </div>
-  <div class="section-head"><h2>Simulation du mois</h2><span class="muted" id="homeCount"></span></div>
+  <div class="section-head"><h2>Simulation du cycle</h2><span class="muted" id="homeCount"></span></div>
   <div class="card"><div class="result-line"><span>Salaire brut estimé</span><b id="simGross">0,00 €</b></div><div class="result-line"><span>Cotisations estimées</span><b id="simDeductions">− 0,00 €</b></div><div class="result-line"><span>Repas ext. hors brut</span><b id="simReimburse">+ 0,00 €</b></div><div class="result-line grand"><span>Net estimé</span><b id="simNet">0,00 €</b></div></div>
-  <div class="card"><h3>Journées du mois</h3><div id="allDays" class="list"></div></div>
+  <div class="card"><h3>Journées du cycle</h3><div id="allDays" class="list"></div></div>
   <button id="printPdf" class="secondary full">Imprimer le calendrier / enregistrer en PDF</button>
-  <div class="notice">Le net affiché est une estimation mensuelle, pas un net officiel par journée. Les calculs de paie restent ceux du modèle initial et doivent être vérifiés avec le bulletin.</div>
+  <div class="notice">Les dépassements de 12 h sont calculés automatiquement à partir des horaires, pauses déduites. Les jours fériés sont identifiés visuellement ; vérifie les éléments de rémunération spécifiques à déclarer selon ta situation.</div>
 </section>
 <section id="cycles" class="panel">
-  <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles de paie</h2>
-  <div class="card">
-    <div class="formgrid">
-      <label>Durée du cycle<select id="cycleWeeks"><option value="4">4 semaines</option><option value="5">5 semaines</option></select></label>
-      <label>Date de début du cycle<input id="cycleStart" type="date"></label>
-    </div>
-    <button id="saveCycle" class="primary full">Enregistrer le cycle</button>
-    <p class="muted smalltext" id="cycleSummary">Définis le début et la durée de ton cycle de paie.</p>
-  </div>
-  <div class="card"><h3>Semaines du cycle</h3><p class="muted smalltext">Tu peux déclarer une semaine entière de congé ou un nombre de jours CP. Les jours de congé et d'arrêt peuvent aussi être ajoutés directement au calendrier.</p><div id="cycleWeeksList" class="week-list"></div></div>
-  <div class="card"><h3>Congés et arrêts</h3><p class="muted smalltext">Ajoute les congés ou arrêts dans le calendrier, en sélectionnant « Congé payé » ou « Arrêt de travail » pour chaque journée. Les dates restent modifiables individuellement.</p><button class="secondary full" data-go="calendar">Ouvrir le calendrier</button></div>
+  <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles et absences</h2>
+  <div class="card"><h3>Créer ou modifier un cycle</h3><div class="formgrid"><label>Nom du cycle<input id="cycleName" value="Cycle 1"></label><label>Durée<select id="cycleWeeks"><option value="4">4 semaines</option><option value="5">5 semaines</option></select></label><label>Date de début<input id="cycleStart" type="date"></label><label>Date de fin<input id="cycleEnd" type="date"></label></div><button id="saveCycle" class="primary full">Enregistrer le cycle</button><p class="muted smalltext">Les dates de début et de fin se gèrent uniquement ici. Tu peux créer plusieurs cycles pour toute l'année.</p></div>
+  <div class="card"><h3>Mes cycles</h3><div id="cyclesList" class="week-list"></div></div>
+  <div class="card"><h3>Ajouter une absence</h3><div class="formgrid"><label>Type<select id="absenceType"><option>Congés payés</option><option>Arrêt maladie</option><option>Arrêt de travail</option></select></label><label>Date de début<input id="absenceStart" type="date"></label><label>Date de fin<input id="absenceEnd" type="date"></label></div><button id="saveAbsence" class="primary full">Enregistrer l'absence</button><p class="muted smalltext">Les absences sont saisies ici et apparaissent automatiquement dans le calendrier. Les arrêts maladie et arrêts de travail sont affichés sans inventer de règle d'indemnisation absente du classeur.</p></div>
+  <div class="card"><h3>Absences enregistrées</h3><div id="absencesList" class="week-list"></div></div>
 </section>
 <section id="compare" class="panel">
   <div class="eyebrow">VÉRIFICATION DE LA PAIE</div><h2>Bulletin de salaire</h2>

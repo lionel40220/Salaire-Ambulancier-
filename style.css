@@ -78,3 +78,9 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
  .calendar-grid{gap:3px}
  .calendar-head h2{font-size:16px}
 }
+/* Evolutions cycles annuels, repas et jours fériés */
+.cal-cell.holiday{border-color:#c49a48;background:color-mix(in srgb,#c49a48 20%,var(--panel))}
+.cal-cell.mayday{border-width:2px;border-color:#ff8b55}
+.statgrid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+#activeCycle{width:100%;margin-top:5px}
+#fStart,#fEnd{letter-spacing:.08em;font-variant-numeric:tabular-nums}
