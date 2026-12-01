@@ -326,3 +326,47 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   #calendar .cycle-metric{padding:4px 0!important}
   #calendar .legend{margin:5px 1px 7px}
 }
+
+/* V13 — cases de calendrier strictement identiques et hauteur adaptée au mobile */
+#calendar .calendar-grid{
+  grid-template-rows:23px;
+  grid-auto-rows:48px;
+  align-content:start;
+  gap:4px!important;
+}
+#calendar .cal-cell{
+  box-sizing:border-box;
+  height:48px!important;
+  min-height:48px!important;
+  max-height:48px!important;
+  padding:0!important;
+  overflow:hidden;
+}
+#calendar .cal-open{
+  box-sizing:border-box;
+  display:flex;
+  width:100%;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%;
+  padding:5px 4px 17px!important;
+  gap:2px!important;
+  overflow:hidden;
+}
+#calendar .cal-open b{line-height:1.1;flex:0 0 auto}
+#calendar .cal-open small{line-height:1.1!important;overflow:hidden}
+#calendar .cal-empty{height:48px!important;min-height:48px!important;max-height:48px!important}
+@media(max-width:540px){
+  #calendar .calendar-grid{grid-auto-rows:46px;gap:3px!important}
+  #calendar .cal-cell,#calendar .cal-empty{height:46px!important;min-height:46px!important;max-height:46px!important}
+  #calendar .cal-open{padding:4px 3px 16px!important}
+}
+@media(max-width:540px) and (max-height:820px){
+  #calendar .calendar-grid{grid-auto-rows:43px;gap:3px!important}
+  #calendar .cal-cell,#calendar .cal-empty{height:43px!important;min-height:43px!important;max-height:43px!important}
+  #calendar .cal-open{padding:3px 3px 15px!important}
+  #calendar .legend{margin-top:4px;margin-bottom:5px}
+  #calendar .cycle-choice{margin-top:6px!important;margin-bottom:5px!important}
+  #calendar .cycle-summary{margin-top:5px!important;margin-bottom:5px!important;padding-top:8px!important;padding-bottom:8px!important}
+  #calendar .cal-print-action{margin-top:5px!important}
+}
