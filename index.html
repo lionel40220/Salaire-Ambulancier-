@@ -24,19 +24,31 @@
 </nav>
 <main>
 <section id="calendar" class="panel active">
-  <div class="hero">
-    <label class="month-label">Mois affiché <input id="homeMonth" type="month"></label>
-  </div>
-  
   <div class="calendar-head">
     <button id="prevMonth" class="secondary" aria-label="Mois précédent">‹</button>
     <h2 id="calendarTitle">Calendrier</h2>
     <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
+    <input id="homeMonth" class="calendar-month-input" type="month" aria-label="Choisir le mois affiché">
   </div>
   <div class="calendar-grid" id="calendarGrid"></div>
   <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span><span>● Jour férié</span></div>
-  <div class="card cycle-summary"><div class="cycle-summary-head"><label>Cycle pour le calcul de l'estimation<select id="activeCycle"></select></label><span class="muted" id="homeCount"></span></div><div class="statgrid"><article class="stat"><small>Heures effectuées</small><strong id="homeHours">0 h</strong></article><article class="stat"><small>Heures supplémentaires 25 %</small><strong id="homeOt25">0 h</strong></article><article class="stat"><small>Heures supplémentaires 50 %</small><strong id="homeOt50">0 h</strong></article><article class="stat"><small>Salaire brut</small><strong id="homeGross">0,00 €</strong></article></div><div class="result-line"><span>Cotisations estimées</span><b id="simDeductions">− 0,00 €</b></div><div class="result-line"><span>Repas ext. hors brut</span><b id="simReimburse">+ 0,00 €</b></div><div class="result-line grand"><span>Net estimé</span><b id="simNet">0,00 €</b></div></div>
-  <div class="button-row"><button class="secondary" data-go="cycles">Gérer le cycle</button></div>
+  <div class="cycle-choice">
+    <label class="cycle-picker-label" for="activeCycle">Cycle utilisé pour le calcul de l'estimation du net
+      <select id="activeCycle"></select>
+    </label>
+  </div>
+  <section class="card cycle-summary" aria-labelledby="cycleSummaryTitle">
+    <h3 id="cycleSummaryTitle">Récapitulatif du cycle</h3>
+    <div class="cycle-summary-grid">
+      <div class="cycle-metric"><span>Heures de base</span><strong id="homeBaseHours">0 h</strong></div>
+      <div class="cycle-metric"><span>Salaire brut</span><strong id="homeGross">0 €</strong></div>
+      <div class="cycle-metric"><span>Heures supplémentaires 25 %</span><strong id="homeOt25">0 h</strong></div>
+      <div class="cycle-metric"><span>Heures supplémentaires 50 %</span><strong id="homeOt50">0 h</strong></div>
+      <div class="cycle-metric cycle-net"><span>Net estimé</span><strong id="simNet">0 €</strong></div>
+    </div>
+    <div class="cal-calculation-data" hidden aria-hidden="true"><span id="homeCount"></span><span id="homeHours"></span><span id="simDeductions"></span><span id="simReimburse"></span></div>
+  </section>
+  <div class="cal-print-action"><button id="printPdf" class="secondary full">Imprimer le calendrier / Enregistrer en PDF</button></div>
   <div id="dayEditor" class="card hidden">
     <div class="section-head"><h3 id="editorTitle">Nouvelle journée</h3><button id="closeEditor" class="textbtn">Fermer</button></div>
     <div class="formgrid">
@@ -51,8 +63,6 @@
     <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
     <div class="button-row right"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer la journée</button></div>
   </div>
-  <button id="printPdf" class="secondary full">Imprimer le calendrier / enregistrer en PDF</button>
-  <div class="notice">Les dépassements de 12 h sont calculés automatiquement à partir des horaires, pauses déduites. Les jours fériés sont identifiés visuellement ; vérifie les éléments de rémunération spécifiques à déclarer selon ta situation.</div>
 </section>
 <section id="cycles" class="panel">
   <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles et absences</h2>
