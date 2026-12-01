@@ -84,3 +84,11 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
 .statgrid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
 #activeCycle{width:100%;margin-top:5px}
 #fStart,#fEnd{letter-spacing:.08em;font-variant-numeric:tabular-nums}
+
+/* Ajustements de saisie calendrier */
+.time-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;grid-column:1/-1}
+.time-row label{min-width:0}
+.auto-pay-info{align-self:center;margin:0;font-size:12px}
+.result-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.result-line.grand{font-size:18px;font-weight:800;margin-top:4px;padding-top:13px}
+@media(max-width:540px){.time-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
