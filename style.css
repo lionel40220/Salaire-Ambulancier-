@@ -92,3 +92,11 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
 .result-line{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 .result-line.grand{font-size:18px;font-weight:800;margin-top:4px;padding-top:13px}
 @media(max-width:540px){.time-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Calendrier : édition et suppression directement dans chaque case */
+.cycle-summary{margin-top:14px}
+.cal-cell{position:relative;padding:0;cursor:pointer}
+.cal-open{width:100%;height:100%;min-height:inherit;border:0;background:transparent;color:inherit;text-align:left;padding:7px 4px 19px;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.cal-open b{font-size:14px}.cal-open small{font-size:9px;line-height:1.15;overflow-wrap:anywhere}
+.cal-delete{position:absolute;right:3px;bottom:2px;width:20px;height:18px;padding:0;border:0;border-radius:5px;background:color-mix(in srgb,var(--danger,#b65b5b) 18%,var(--panel));color:var(--text);font-size:15px;line-height:1;cursor:pointer}
+@media(max-width:540px){.cal-open{padding:5px 3px 18px}.cal-open b{font-size:12px}.cal-open small{font-size:8px}.cal-delete{width:18px;height:16px;right:2px;bottom:1px}}
