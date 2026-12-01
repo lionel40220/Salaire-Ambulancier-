@@ -100,3 +100,10 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
 .cal-open b{font-size:14px}.cal-open small{font-size:9px;line-height:1.15;overflow-wrap:anywhere}
 .cal-delete{position:absolute;right:3px;bottom:2px;width:20px;height:18px;padding:0;border:0;border-radius:5px;background:color-mix(in srgb,var(--danger,#b65b5b) 18%,var(--panel));color:var(--text);font-size:15px;line-height:1;cursor:pointer}
 @media(max-width:540px){.cal-open{padding:5px 3px 18px}.cal-open b{font-size:12px}.cal-open small{font-size:8px}.cal-delete{width:18px;height:16px;right:2px;bottom:1px}}
+
+/* Sélecteur de cycle intégré au récapitulatif */
+.cycle-summary-head{display:flex;align-items:end;justify-content:space-between;gap:14px;margin-bottom:12px}
+.cycle-summary-head label{display:block;flex:1;min-width:0;font-weight:700}
+.cycle-summary-head #activeCycle{display:block;margin-top:6px}
+.cycle-summary-head .muted{font-size:11px;text-align:right}
+@media(max-width:540px){.cycle-summary-head{align-items:stretch;flex-direction:column;gap:5px}.cycle-summary-head .muted{text-align:left}}
