@@ -222,3 +222,107 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
   .cycle-metric{padding:2px 0!important}
   .cal-print-action{margin-top:2px!important}
 }
+
+/* V12 — mise en page aérée et cohérente sur mobile et grand écran */
+:root{--space-card:16px}
+.topbar{padding:14px 16px 10px}
+.tabs{padding-bottom:8px;gap:6px}
+.tab{padding:9px 13px}
+main{padding:0 14px 24px}
+.panel h2{margin:8px 0 16px}
+.section-head{margin:20px 2px 12px}
+.card{padding:16px;margin:14px 0;border-radius:16px}
+.formgrid{gap:12px 14px}
+label{gap:6px;margin:10px 0;font-size:12px}
+input,textarea{padding:11px 12px;border-radius:10px;min-height:42px}
+select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--field);color:var(--text);font:inherit}
+.button-row{gap:10px;margin:14px 0 4px}
+.primary,.secondary,.action,.danger,.file-button{padding:11px 15px;border-radius:11px}
+.week-list{gap:12px}
+.week-card{padding:14px;border-radius:14px}
+.week-card .formgrid{gap:9px 12px}
+.week-card label{margin:5px 0}
+.result-card{padding:16px 18px}
+.result-line{padding:11px 0}
+.comparison{padding:15px;margin-top:14px;border-radius:12px}
+
+/* Calendrier : cases lisibles, sans réduire exagérément les hauteurs */
+#calendar .calendar-head{margin:8px 0 10px!important}
+#calendar .calendar-grid{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:25px;grid-auto-rows:minmax(54px,auto);gap:5px!important}
+#calendar .cal-weekday{padding:3px 0 5px;font-size:10px;align-self:center}
+#calendar .cal-cell{min-height:54px!important;border-radius:9px!important}
+#calendar .cal-open{min-height:54px!important;padding:6px 5px 19px!important;gap:3px!important}
+#calendar .cal-open b{font-size:13px!important;line-height:1.15}
+#calendar .cal-open small{font-size:9px!important;line-height:1.2!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#calendar .cal-delete{width:18px!important;height:17px!important;font-size:13px!important;right:3px!important;bottom:2px!important}
+#calendar .legend{gap:7px 12px;margin:9px 2px 12px;font-size:10px}
+#calendar .cycle-choice{margin:12px 0 10px!important}
+#calendar .cycle-choice .cycle-picker-label{font-size:12px!important}
+#calendar .cycle-choice select{margin-top:6px!important;min-height:40px;padding:8px 11px!important;font-size:14px!important}
+#calendar .cycle-summary{margin:10px 0!important;padding:13px 15px!important;border-radius:14px}
+#calendar .cycle-summary h3{font-size:15px;margin:0 0 7px}
+#calendar .cycle-summary-grid{gap:0 16px!important}
+#calendar .cycle-metric{gap:3px!important;padding:7px 0!important}
+#calendar .cycle-metric span{font-size:11px!important;line-height:1.25}
+#calendar .cycle-metric strong{font-size:14px!important;line-height:1.2}
+#calendar .cycle-net{padding-top:8px!important}
+#calendar .cycle-net strong{font-size:19px!important}
+#calendar .cal-print-action{margin:10px 0 4px!important}
+#calendar .cal-print-action button{min-height:42px;font-size:13px}
+
+@media(max-width:540px){
+  .topbar{padding:9px 12px 7px}
+  h1{font-size:20px}
+  .eyebrow{font-size:9px}
+  .roundbtn{width:36px;height:36px}
+  .tabs{padding:0 7px 7px;gap:4px}
+  .tab{padding:8px 10px;font-size:12px}
+  main{padding:0 10px 18px}
+  .panel h2{font-size:20px;margin:7px 0 13px}
+  .card{padding:14px;margin:11px 0;border-radius:14px}
+  .formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px}
+  label{font-size:11px;gap:5px;margin:7px 0}
+  input,textarea,select{font-size:13px;padding:9px 10px;min-height:40px}
+  .button-row{gap:8px;margin:12px 0 3px}
+  .primary,.secondary,.action,.danger,.file-button{padding:10px 12px;font-size:13px}
+  .week-card{padding:12px}
+  .week-card .formgrid{gap:7px 9px}
+  .week-card label{font-size:11px}
+  .smalltext{font-size:11px;line-height:1.45}
+  #calendar .calendar-head{margin:5px 0 8px!important}
+  #calendar .calendar-grid{grid-template-rows:23px;grid-auto-rows:minmax(56px,auto);gap:4px!important}
+  #calendar .cal-weekday{font-size:10px;padding:2px 0 4px}
+  #calendar .cal-cell{min-height:56px!important;border-radius:8px!important}
+  #calendar .cal-open{min-height:56px!important;padding:5px 4px 18px!important;gap:2px!important}
+  #calendar .cal-open b{font-size:12px!important}
+  #calendar .cal-open small{font-size:8.5px!important;line-height:1.15!important}
+  #calendar .cal-delete{width:17px!important;height:16px!important;font-size:12px!important}
+  #calendar .legend{gap:6px 10px;margin:7px 1px 9px;font-size:9px}
+  #calendar .cycle-choice{margin:9px 0 8px!important}
+  #calendar .cycle-choice .cycle-picker-label{font-size:11px!important}
+  #calendar .cycle-choice select{min-height:38px;font-size:13px!important}
+  #calendar .cycle-summary{padding:11px 12px!important;margin:8px 0!important}
+  #calendar .cycle-summary h3{font-size:14px;margin-bottom:5px}
+  #calendar .cycle-metric{padding:6px 0!important;gap:2px!important}
+  #calendar .cycle-metric span{font-size:10px!important}
+  #calendar .cycle-metric strong{font-size:13px!important}
+  #calendar .cycle-net strong{font-size:18px!important}
+  #calendar .cal-print-action{margin-top:8px!important}
+}
+@media(max-width:370px){
+  main{padding-left:8px;padding-right:8px}
+  #calendar .calendar-grid{grid-auto-rows:minmax(51px,auto);gap:3px!important}
+  #calendar .cal-cell,#calendar .cal-open{min-height:51px!important}
+  #calendar .cal-open{padding:4px 3px 17px!important}
+  #calendar .cal-open small{font-size:8px!important}
+  #calendar .legend{font-size:8px;gap:5px 7px}
+  .formgrid{gap:8px}
+}
+@media(max-height:780px) and (max-width:540px){
+  #calendar .calendar-grid{grid-auto-rows:minmax(49px,auto)}
+  #calendar .cal-cell,#calendar .cal-open{min-height:49px!important}
+  #calendar .cal-open{padding-bottom:17px!important}
+  #calendar .cycle-summary{padding:9px 11px!important}
+  #calendar .cycle-metric{padding:4px 0!important}
+  #calendar .legend{margin:5px 1px 7px}
+}
