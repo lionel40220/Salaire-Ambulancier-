@@ -436,3 +436,45 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   #calendar #homeOt25,
   #calendar #homeOt50{font-size:8px!important}
 }
+
+/* V16 — police réduite pour les cinq indicateurs du récapitulatif du cycle */
+#calendar .cycle-metric span{font-size:9px!important;line-height:1.1!important}
+#calendar .cycle-metric strong#homeBaseHours,
+#calendar .cycle-metric strong#homeGross,
+#calendar .cycle-metric strong#homeOt25,
+#calendar .cycle-metric strong#homeOt50,
+#calendar .cycle-metric strong#simNet{font-size:12px!important;line-height:1.1!important}
+@media(max-width:540px){
+  #calendar .cycle-metric span{font-size:8px!important;line-height:1.05!important}
+  #calendar .cycle-metric strong#homeBaseHours,
+  #calendar .cycle-metric strong#homeGross,
+  #calendar .cycle-metric strong#homeOt25,
+  #calendar .cycle-metric strong#homeOt50,
+  #calendar .cycle-metric strong#simNet{font-size:10px!important;line-height:1.05!important}
+}
+@media(max-width:540px) and (max-height:700px){
+  #calendar .cycle-metric span{font-size:6.5px!important}
+  #calendar .cycle-metric strong#homeBaseHours,
+  #calendar .cycle-metric strong#homeGross,
+  #calendar .cycle-metric strong#homeOt25,
+  #calendar .cycle-metric strong#homeOt50,
+  #calendar .cycle-metric strong#simNet{font-size:8px!important}
+}
+
+
+/* V17 — récapitulatif du cycle équilibré pour écran de téléphone */
+@media (max-width: 540px){
+  #calendar .cycle-summary{padding:7px 9px!important;margin:5px 0!important}
+  #calendar .cycle-summary h3{font-size:12px!important;margin:0 0 4px!important}
+  #calendar .cycle-summary-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    gap:2px 8px!important;
+  }
+  #calendar .cycle-metric{min-width:0;padding:3px 0!important;gap:1px!important}
+  #calendar .cycle-metric span{font-size:8px!important;line-height:1.1!important;white-space:normal!important}
+  #calendar .cycle-metric strong{font-size:10px!important;line-height:1.1!important;white-space:nowrap!important}
+  #calendar .cycle-metric:nth-child(4){grid-column:2!important}
+  #calendar .cycle-net{grid-column:3!important;border:0!important;padding-top:3px!important}
+  #calendar .cycle-net strong{font-size:11px!important}
+}
