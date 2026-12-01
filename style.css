@@ -418,3 +418,21 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   #calendar .cycle-net strong{font-size:12px!important}
   #calendar .cal-print-action button{min-height:26px!important;padding:4px 6px!important}
 }
+
+/* V15 — valeurs compactes pour les heures de base, le brut et les HS */
+#calendar #homeBaseHours,
+#calendar #homeGross,
+#calendar #homeOt25,
+#calendar #homeOt50{font-size:11px!important;line-height:1.1!important}
+@media(max-width:540px){
+  #calendar #homeBaseHours,
+  #calendar #homeGross,
+  #calendar #homeOt25,
+  #calendar #homeOt50{font-size:8.5px!important;line-height:1.05!important}
+}
+@media(max-width:540px) and (max-height:700px){
+  #calendar #homeBaseHours,
+  #calendar #homeGross,
+  #calendar #homeOt25,
+  #calendar #homeOt50{font-size:8px!important}
+}
