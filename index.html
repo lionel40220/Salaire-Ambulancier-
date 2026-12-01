@@ -13,20 +13,18 @@
 <body>
 <header class="topbar">
   <div><div class="eyebrow">SUIVI DE PAIE PERSONNEL</div><h1>SALAIRE <span>Ambulancier</span></h1></div>
-  <button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button>
+  <div class="topbar-actions"><button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button><button id="settingsToggle" class="roundbtn gearbtn" aria-label="Ouvrir les réglages" title="Réglages">⚙</button></div>
 </header>
 <nav class="tabs" aria-label="Navigation principale">
   <button class="tab active" data-tab="calendar">Calendrier</button>
   <button class="tab" data-tab="cycles">Cycles</button>
   <button class="tab" data-tab="compare">Bulletin</button>
   <button class="tab" data-tab="routes">Carnets de route</button>
-  <button class="tab" data-tab="settings">Réglages</button>
 </nav>
 <main>
 <section id="calendar" class="panel active">
   <div class="calendar-head">
     <button id="prevMonth" class="secondary" aria-label="Mois précédent">‹</button>
-    <h2 id="calendarTitle">Calendrier</h2>
     <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
     <input id="homeMonth" class="calendar-month-input" type="month" aria-label="Choisir le mois affiché">
   </div>

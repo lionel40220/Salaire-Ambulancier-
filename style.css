@@ -162,3 +162,14 @@ footer{text-align:center;padding:18px;color:var(--muted);font-size:11px}
   #calendar .cal-delete{display:none!important}
   #calendar .cycle-summary{display:none!important}
 }
+
+/* Barre supérieure : thème et accès aux réglages */
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.gearbtn{font-size:21px;line-height:1}
+/* Un seul sélecteur de mois : l'en-tête affiche directement le mois choisi */
+.calendar-head{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center}
+.calendar-month-input{grid-column:2;grid-row:1;justify-self:center;width:180px;max-width:100%;text-align:center}
+.calendar-head #prevMonth{grid-column:1;grid-row:1}
+.calendar-head #nextMonth{grid-column:3;grid-row:1}
+.cycle-metric:not(.cycle-net) strong{font-size:14px}
+@media(max-width:540px){.calendar-head{grid-template-columns:36px minmax(0,1fr) 36px}.calendar-month-input{grid-column:2;grid-row:1;width:150px}.cycle-metric:not(.cycle-net) strong{font-size:13px}}
