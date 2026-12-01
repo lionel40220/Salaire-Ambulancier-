@@ -25,8 +25,11 @@
 <section id="calendar" class="panel active">
   <div class="calendar-head">
     <button id="prevMonth" class="secondary" aria-label="Mois précédent">‹</button>
+    <label class="month-picker" aria-label="Choisir le mois affiché">
+      <span id="monthDisplay">Décembre 2026</span>
+      <input id="homeMonth" class="calendar-month-input" type="month" aria-label="Choisir le mois affiché">
+    </label>
     <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
-    <input id="homeMonth" class="calendar-month-input" type="month" aria-label="Choisir le mois affiché">
   </div>
   <div class="calendar-grid" id="calendarGrid"></div>
   <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span><span>● Jour férié</span></div>
