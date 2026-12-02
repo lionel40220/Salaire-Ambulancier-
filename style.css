@@ -622,3 +622,11 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
 .calculator-result{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:16px;font-weight:800;text-align:center;min-height:50px}
 .calculator-result strong{font-size:23px;color:var(--accent)}
 @media(max-width:390px){.topbar-actions{gap:5px}.roundbtn{width:32px;height:32px}.tabs{gap:2px}.tab{font-size:11px;padding:9px 2px}.calculator-inputs{grid-template-columns:1fr}}
+
+/* V25 — boutons de sélection de montants dans la calculatrice */
+.calc-amount-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.calc-amount-buttons button{min-height:42px;font-size:13px;font-weight:700}
+.calc-amount-buttons button.selected{border-color:var(--accent);background:var(--accent);color:#fff}
+#calcPercentPanel>label{display:block;margin:10px 0;font-size:13px;font-weight:650}
+#calcPercentPanel input{display:block;width:100%;margin-top:5px}
+@media(max-width:390px){.calc-amount-buttons{gap:6px}.calc-amount-buttons button{font-size:12px;padding:8px 5px}}

@@ -26,21 +26,29 @@
     <div class="section-head"><h2 id="calculatorTitle">Calculatrice de paie</h2><button id="calculatorClose" class="textbtn" aria-label="Fermer la calculatrice">✕</button></div>
     <label>Type de calcul
       <select id="calcMode">
-        <option value="grossNet">Montant brut → net estimé</option>
-        <option value="netGross">Montant net → brut estimé</option>
-        <option value="ot25">Montant des heures supplémentaires à 25 %</option>
-        <option value="ot50">Montant des heures supplémentaires à 50 %</option>
-        <option value="percent">Calculer un pourcentage d'un montant</option>
+        <option value="percent">Calcul d'un pourcentage d'un montant</option>
+        <option value="week35">Ajouter une semaine de 35 h</option>
+        <option value="week40">Ajouter une semaine de 40 h</option>
       </select>
     </label>
-    <div class="calculator-inputs">
-      <label id="calcAmountLabel">Montant brut (€)<input id="calcAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex. 2 000"></label>
-      <label id="calcHoursWrap" class="hidden">Nombre d'heures<input id="calcHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 7,5"></label>
-      <label id="calcPercentWrap" class="hidden">Pourcentage (%)<input id="calcPercent" type="number" step="0.01" inputmode="decimal" placeholder="Ex. 2"></label>
+    <div id="calcPercentPanel">
+      <label>Montant de référence (€)<input id="calcAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex. 2 000"></label>
+      <div class="calc-amount-buttons">
+        <button id="calcUseGross" class="secondary" type="button">Montant du brut</button>
+        <button id="calcUseNet" class="secondary" type="button">Montant du net</button>
+      </div>
+      <label>Pourcentage (%)<input id="calcPercent" type="number" step="0.01" inputmode="decimal" placeholder="Ex. 2"></label>
+    </div>
+    <div id="calcWeekPanel" class="hidden">
+      <p class="muted smalltext">Estimation d'une semaine : heures normales jusqu'à 35 h, puis heures supplémentaires à 25 % jusqu'à 43 h. Les taux utilisés sont ceux de tes réglages.</p>
+      <div class="calc-amount-buttons">
+        <button id="calcShowGross" class="secondary" type="button">Montant du brut</button>
+        <button id="calcShowNet" class="secondary" type="button">Montant du net</button>
+      </div>
     </div>
     <button id="calcRun" class="primary full">Calculer</button>
-    <div id="calcResult" class="calculator-result" aria-live="polite">Le résultat s'affichera ici.</div>
-    <p class="muted smalltext">Les conversions brut/net sont des estimations simplifiées fondées sur les taux de la feuille « SALAIRE - REF » et tes réglages. Elles ne remplacent pas un bulletin réel. Les heures supplémentaires utilisent les taux enregistrés dans les réglages.</p>
+    <div id="calcResult" class="calculator-result" aria-live="polite">Saisis les valeurs puis appuie sur Calculer.</div>
+    <p class="muted smalltext">Le montant net hebdomadaire est une estimation : les cotisations sont appliquées aux taux configurés et la cotisation fixe de santé est ramenée à une semaine. Le résultat ne remplace pas un bulletin réel.</p>
   </section>
 </div>
 <main>
