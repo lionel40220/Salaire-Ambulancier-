@@ -570,3 +570,39 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   #calendar .cycle-summary-grid{gap:2px 8px!important}
   #calendar .cycle-net strong{font-size:17px!important}
 }
+
+/* V22 — montant du net estimé nettement plus visible */
+#calendar .cycle-net strong#simNet{
+  font-size:28px!important;
+  line-height:1.12!important;
+  font-weight:800!important;
+}
+@media (max-width:540px){
+  #calendar .cycle-net strong#simNet{font-size:26px!important;line-height:1.1!important}
+}
+@media (max-width:540px) and (max-height:680px){
+  #calendar .cycle-net strong#simNet{font-size:24px!important}
+}
+
+/* V23 — net estimé plus grand et engrenage centré dans son bouton */
+#calendar .cycle-net strong#simNet{
+  font-size:32px!important;
+  line-height:1.08!important;
+  font-weight:850!important;
+}
+@media(max-width:540px){
+  #calendar .cycle-net strong#simNet{font-size:30px!important;line-height:1.08!important}
+}
+@media(max-width:540px) and (max-height:680px){
+  #calendar .cycle-net strong#simNet{font-size:27px!important}
+}
+.gearbtn{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:0!important;
+  line-height:1!important;
+  font-family:"Segoe UI Symbol","Noto Sans Symbols 2",sans-serif!important;
+  text-align:center!important;
+  transform:none!important;
+}
