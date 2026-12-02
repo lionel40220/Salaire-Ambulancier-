@@ -606,3 +606,19 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   text-align:center!important;
   transform:none!important;
 }
+
+
+/* V24 — navigation centrée et calculatrice */
+.tabs{justify-content:center;overflow-x:visible}
+.tab{flex:1 1 0;min-width:0;text-align:center;padding-left:5px;padding-right:5px}
+.gearbtn{font-size:18px!important}
+.calculator-overlay{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.calculator-overlay.hidden{display:none!important}
+.calculator-card{width:min(100%,440px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 60px rgba(0,0,0,.35)}
+.calculator-card .section-head{margin:0 0 14px}
+.calculator-card label{display:block;margin:10px 0;font-size:13px;font-weight:650}
+.calculator-card input,.calculator-card select{display:block;width:100%;margin-top:5px}
+.calculator-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.calculator-result{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:16px;font-weight:800;text-align:center;min-height:50px}
+.calculator-result strong{font-size:23px;color:var(--accent)}
+@media(max-width:390px){.topbar-actions{gap:5px}.roundbtn{width:32px;height:32px}.tabs{gap:2px}.tab{font-size:11px;padding:9px 2px}.calculator-inputs{grid-template-columns:1fr}}

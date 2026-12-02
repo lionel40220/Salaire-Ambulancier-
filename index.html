@@ -13,14 +13,36 @@
 <body>
 <header class="topbar">
   <div><div class="eyebrow">SUIVI DE PAIE PERSONNEL</div><h1>SALAIRE <span>Ambulancier</span></h1></div>
-  <div class="topbar-actions"><button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button><button id="settingsToggle" class="roundbtn gearbtn" aria-label="Ouvrir les réglages" title="Réglages">⚙</button></div>
+  <div class="topbar-actions"><button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button><button id="calculatorToggle" class="roundbtn calculator-btn" aria-label="Ouvrir la calculatrice" title="Calculatrice">∑</button><button id="settingsToggle" class="roundbtn gearbtn" aria-label="Ouvrir les réglages" title="Réglages">⚙</button></div>
 </header>
 <nav class="tabs" aria-label="Navigation principale">
   <button class="tab active" data-tab="calendar">Calendrier</button>
   <button class="tab" data-tab="cycles">Cycles</button>
   <button class="tab" data-tab="compare">Bulletin</button>
-  <button class="tab" data-tab="routes">Carnets de route</button>
+  <button class="tab" data-tab="routes">Carnet de route</button>
 </nav>
+<div id="calculatorOverlay" class="calculator-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="calculatorTitle">
+  <section class="calculator-card">
+    <div class="section-head"><h2 id="calculatorTitle">Calculatrice de paie</h2><button id="calculatorClose" class="textbtn" aria-label="Fermer la calculatrice">✕</button></div>
+    <label>Type de calcul
+      <select id="calcMode">
+        <option value="grossNet">Montant brut → net estimé</option>
+        <option value="netGross">Montant net → brut estimé</option>
+        <option value="ot25">Montant des heures supplémentaires à 25 %</option>
+        <option value="ot50">Montant des heures supplémentaires à 50 %</option>
+        <option value="percent">Calculer un pourcentage d'un montant</option>
+      </select>
+    </label>
+    <div class="calculator-inputs">
+      <label id="calcAmountLabel">Montant brut (€)<input id="calcAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Ex. 2 000"></label>
+      <label id="calcHoursWrap" class="hidden">Nombre d'heures<input id="calcHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 7,5"></label>
+      <label id="calcPercentWrap" class="hidden">Pourcentage (%)<input id="calcPercent" type="number" step="0.01" inputmode="decimal" placeholder="Ex. 2"></label>
+    </div>
+    <button id="calcRun" class="primary full">Calculer</button>
+    <div id="calcResult" class="calculator-result" aria-live="polite">Le résultat s'affichera ici.</div>
+    <p class="muted smalltext">Les conversions brut/net sont des estimations simplifiées fondées sur les taux de la feuille « SALAIRE - REF » et tes réglages. Elles ne remplacent pas un bulletin réel. Les heures supplémentaires utilisent les taux enregistrés dans les réglages.</p>
+  </section>
+</div>
 <main>
 <section id="calendar" class="panel active">
   <div class="calendar-head">
