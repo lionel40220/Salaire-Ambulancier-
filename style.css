@@ -498,3 +498,12 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   #calendar .calendar-grid{grid-auto-rows:35px!important}
   #calendar .cal-cell,#calendar .cal-empty{height:35px!important;min-height:35px!important;max-height:35px!important}
 }
+
+
+/* V20 — hauteur adaptée au nombre de semaines affichées sur mobile */
+@media (max-width:540px){
+  #calendar .calendar-grid.weeks-6{grid-auto-rows:34px!important}
+  #calendar .calendar-grid.weeks-6 .cal-cell,#calendar .calendar-grid.weeks-6 .cal-empty{height:34px!important;min-height:34px!important;max-height:34px!important}
+  #calendar .calendar-grid.weeks-5{grid-auto-rows:30px!important}
+  #calendar .calendar-grid.weeks-5 .cal-cell,#calendar .calendar-grid.weeks-5 .cal-empty{height:30px!important;min-height:30px!important;max-height:30px!important}
+}
