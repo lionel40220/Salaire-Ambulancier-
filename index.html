@@ -13,7 +13,7 @@
 <body>
 <header class="topbar">
   <div><div class="eyebrow">SUIVI DE PAIE PERSONNEL</div><h1>SALAIRE <span>Ambulancier</span></h1></div>
-  <div class="topbar-actions"><button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button><button id="calculatorToggle" class="roundbtn calculator-btn" aria-label="Ouvrir la calculatrice" title="Calculatrice">∑</button><button id="settingsToggle" class="roundbtn gearbtn" aria-label="Ouvrir les réglages" title="Réglages">⚙</button></div>
+  <div class="topbar-actions"><button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button><button id="calculatorToggle" class="roundbtn calculator-btn" aria-label="Ouvrir la calculatrice" title="Calculatrice"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="2.5" width="14" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="8" y="5.5" width="8" height="3.2" rx=".6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.2 12h1.2m5.2 0h1.2M8.2 15.5h1.2m5.2 0h1.2M8.2 19h1.2m5.2 0h1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="settingsToggle" class="roundbtn gearbtn" aria-label="Ouvrir les réglages" title="Réglages">⚙</button></div>
 </header>
 <nav class="tabs" aria-label="Navigation principale">
   <button class="tab active" data-tab="calendar">Calendrier</button>
@@ -27,8 +27,7 @@
     <label>Type de calcul
       <select id="calcMode">
         <option value="percent">Calcul d'un pourcentage d'un montant</option>
-        <option value="week35">Ajouter une semaine de 35 h</option>
-        <option value="week40">Ajouter une semaine de 40 h</option>
+        <option value="cycleEnd">Estimation à la fin du cycle</option>
       </select>
     </label>
     <div id="calcPercentPanel">
@@ -39,8 +38,9 @@
       </div>
       <label>Pourcentage (%)<input id="calcPercent" type="number" step="0.01" inputmode="decimal" placeholder="Ex. 2"></label>
     </div>
-    <div id="calcWeekPanel" class="hidden">
-      <p class="muted smalltext">Estimation d'une semaine : heures normales jusqu'à 35 h, puis heures supplémentaires à 25 % jusqu'à 43 h. Les taux utilisés sont ceux de tes réglages.</p>
+    <div id="calcCyclePanel" class="hidden">
+      <p class="muted smalltext">Ajoute les heures souhaitées au total du cycle sélectionné. Elles seront comptabilisées dans la dernière semaine du cycle pour recalculer les heures supplémentaires.</p>
+      <label>Nombre d'heures à ajouter<input id="calcExtraHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 8"></label>
       <div class="calc-amount-buttons">
         <button id="calcShowGross" class="secondary" type="button">Montant du brut</button>
         <button id="calcShowNet" class="secondary" type="button">Montant du net</button>
@@ -48,7 +48,7 @@
     </div>
     <button id="calcRun" class="primary full">Calculer</button>
     <div id="calcResult" class="calculator-result" aria-live="polite">Saisis les valeurs puis appuie sur Calculer.</div>
-    <p class="muted smalltext">Le montant net hebdomadaire est une estimation : les cotisations sont appliquées aux taux configurés et la cotisation fixe de santé est ramenée à une semaine. Le résultat ne remplace pas un bulletin réel.</p>
+    <p class="muted smalltext">L'estimation reprend les données et les taux du cycle sélectionné. Les heures ajoutées sont placées dans sa dernière semaine ; les seuils hebdomadaires d'heures supplémentaires sont recalculés. Le résultat reste indicatif et ne remplace pas un bulletin réel.</p>
   </section>
 </div>
 <main>

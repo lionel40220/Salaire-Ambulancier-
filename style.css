@@ -630,3 +630,8 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
 #calcPercentPanel>label{display:block;margin:10px 0;font-size:13px;font-weight:650}
 #calcPercentPanel input{display:block;width:100%;margin-top:5px}
 @media(max-width:390px){.calc-amount-buttons{gap:6px}.calc-amount-buttons button{font-size:12px;padding:8px 5px}}
+
+
+/* V27 — icône calculatrice dessinée */
+.calculator-btn{display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
+.calculator-btn svg{display:block;width:17px;height:17px;flex:none}

@@ -14,7 +14,7 @@ function activeCycle(){return data.cycles.find(c=>c.id===data.activeCycleId)||da
 function cycleDays(c=activeCycle()){return c?data.days.filter(d=>d.date>=c.start&&d.date<=c.end):[]}
 function cycleRange(c=activeCycle()){return c?{start:c.start,end:c.end}:null}
 function dayHours(d){return (d.status||"work")==="work"&&d.start&&d.end?Core.hoursFromTimes(d.start,d.end,d.break):Number(d.tte)||0}
-function compute(c=activeCycle()) {const range=cycleRange(c); if(!range){const z=Core.calculate([],{},data.settings,"");return {...z,gross:0,net:0,totalDeductions:0,reimbursement:0,totalHours:0,ot25Hours:0,ot50Hours:0,nonMajHours:0}};const calcDays=data.days.map(d=>{const h=holidayFor(d.date),worked=(d.status||"work")==="work",tte=dayHours(d),dep12=worked?Math.round(Math.max(0,tte-12)*4):0;return {...d,tte,dep12,jf:h?(worked?"X":1):Number(d.jf)||0}});const seen=new Set(calcDays.map(d=>d.date));const cur=new Date(range.start+"T12:00:00"),last=new Date(range.end+"T12:00:00");while(cur<=last){const key=isoLocal(cur);if(holidayFor(key)&&!seen.has(key))calcDays.push({date:key,status:"rest",tte:0,jf:1});cur.setDate(cur.getDate()+1)}return Core.calculate(calcDays,data.weekSettings,data.settings,"",range,data.absences)}
+function compute(c=activeCycle(),additionalHours=0) {const range=cycleRange(c); if(!range){const z=Core.calculate([],{},data.settings,"");return {...z,gross:0,net:0,totalDeductions:0,reimbursement:0,totalHours:0,ot25Hours:0,ot50Hours:0,nonMajHours:0}};const calcDays=data.days.map(d=>{const h=holidayFor(d.date),worked=(d.status||"work")==="work",tte=dayHours(d),dep12=worked?Math.round(Math.max(0,tte-12)*4):0;return {...d,tte,dep12,jf:h?(worked?"X":1):Number(d.jf)||0}});const seen=new Set(calcDays.map(d=>d.date));const cur=new Date(range.start+"T12:00:00"),last=new Date(range.end+"T12:00:00");while(cur<=last){const key=isoLocal(cur);if(holidayFor(key)&&!seen.has(key))calcDays.push({date:key,status:"rest",tte:0,jf:1});cur.setDate(cur.getDate()+1)}if(Number(additionalHours)>0)calcDays.push({date:range.end,status:"work",tte:Number(additionalHours),dep12:0,jf:holidayFor(range.end)?"X":0});return Core.calculate(calcDays,data.weekSettings,data.settings,"",range,data.absences)}
 function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));render()}catch(e){alert("Stockage local indisponible ou plein. Exporte une sauvegarde JSON.")}}
 function switchTab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));if(id==="calendar")render();window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
@@ -51,30 +51,30 @@ function download(name,blob){const a=document.createElement("a"),url=URL.createO
 function excelXml(){const r=compute(),c=activeCycle(),days=[["Date","Type","Début","Fin","Pause min","TTE h","Repas","Jour férié","Dépassement 12 h","Note"],...cycleDays(c).map(d=>[d.date,dayStatus(d),d.start,d.end,d.break,d.tte,d.meal||"",holidayFor(d.date),Math.max(0,(Number(d.tte)||0)-12),d.note||""])],sim=[["Rubrique","Montant / heures"],["Salaire brut",r.gross],["Cotisations estimées",r.totalDeductions],["Repas ext. hors brut",r.reimbursement],["Net estimé",r.net],["Heures HS 25 %",r.ot25Hours],["Heures HS 50 %",r.ot50Hours],["Heures non majorées",r.nonMajHours]];const x=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");const sheet=(n,rows)=>`<Worksheet ss:Name="${n}"><Table>${rows.map(row=>"<Row>"+row.map(v=>`<Cell><Data ss:Type="${typeof v==="number"?"Number":"String"}">${x(v)}</Data></Cell>`).join("")+"</Row>").join("")}</Table></Worksheet>`;return `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet("Journées",days)}${sheet("Simulation",sim)}</Workbook>`}$("exportExcel").onclick=()=>download("SALAIRE_Ambulancier_cycle.xls",new Blob([excelXml()],{type:"application/vnd.ms-excel;charset=utf-8"}));$("printPdf").onclick=()=>window.print();$("exportPdfSettings").onclick=()=>{switchTab("calendar");window.print()};$("themeToggle").onclick=()=>{document.documentElement.classList.toggle("light");localStorage.setItem("salaryTheme",document.documentElement.classList.contains("light")?"light":"dark")};
 // Calculatrice : pourcentage d'un montant ou estimation d'une semaine de 35 h / 40 h.
 const calcOverlay=$("calculatorOverlay"),calcMode=$("calcMode"),calcAmount=$("calcAmount"),calcPercent=$("calcPercent");
-let calcWeekAmounts=null,calcWeekDisplay="gross";
+let calcCycleAmounts=null,calcCycleDisplay="gross";
 function updateCalcFields(){
   const mode=calcMode.value,isPercent=mode==="percent";
   $("calcPercentPanel").classList.toggle("hidden",!isPercent);
-  $("calcWeekPanel").classList.toggle("hidden",isPercent);
-  $("calcResult").textContent=isPercent?"Saisis les valeurs puis appuie sur Calculer.":"Appuie sur Calculer pour estimer le montant de la semaine.";
-  calcWeekAmounts=null;
+  $("calcCyclePanel").classList.toggle("hidden",isPercent);
+  $("calcResult").textContent=isPercent?"Saisis les valeurs puis appuie sur Calculer.":"Saisis les heures à ajouter puis appuie sur Calculer.";
+  calcCycleAmounts=null;
 }
-function showWeekAmount(kind){
-  if(!calcWeekAmounts)return;
-  calcWeekDisplay=kind;
+function showCycleAmount(kind){
+  if(!calcCycleAmounts)return;
+  calcCycleDisplay=kind;
   $("calcShowGross").classList.toggle("selected",kind==="gross");
   $("calcShowNet").classList.toggle("selected",kind==="net");
-  const amount=kind==="gross"?calcWeekAmounts.gross:calcWeekAmounts.net;
-  $("calcResult").innerHTML=`Montant ${kind==="gross"?"brut":"net estimé"} pour ${calcWeekAmounts.hours} h<br><strong>${money(amount)}</strong>`;
+  const amount=kind==="gross"?calcCycleAmounts.gross:calcCycleAmounts.net;
+  $("calcResult").innerHTML=`Estimation du ${kind==="gross"?"brut":"net"} à la fin du cycle<br><strong>${money(amount)}</strong><br><span class="smalltext">Cycle : ${esc(calcCycleAmounts.cycleName)} · Heures ajoutées : ${calcCycleAmounts.hours.toLocaleString("fr-FR")} h</span>`;
 }
 calcMode.addEventListener("change",updateCalcFields);
-$("calculatorToggle").onclick=()=>{calcOverlay.classList.remove("hidden");updateCalcFields();if(calcMode.value==="percent")calcAmount.focus()};
+$("calculatorToggle").onclick=()=>{calcOverlay.classList.remove("hidden");updateCalcFields();if(calcMode.value==="percent")calcAmount.focus();else $("calcExtraHours").focus()};
 $("calculatorClose").onclick=()=>calcOverlay.classList.add("hidden");calcOverlay.addEventListener("click",e=>{if(e.target===calcOverlay)calcOverlay.classList.add("hidden")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")calcOverlay.classList.add("hidden")});
 $("calcUseGross").onclick=()=>{calcAmount.value=compute().gross.toFixed(2);calcAmount.focus()};
 $("calcUseNet").onclick=()=>{calcAmount.value=compute().net.toFixed(2);calcAmount.focus()};
-$("calcShowGross").onclick=()=>showWeekAmount("gross");
-$("calcShowNet").onclick=()=>showWeekAmount("net");
+$("calcShowGross").onclick=()=>showCycleAmount("gross");
+$("calcShowNet").onclick=()=>showCycleAmount("net");
 $("calcRun").onclick=()=>{
   const mode=calcMode.value;
   if(mode==="percent"){
@@ -84,14 +84,13 @@ $("calcRun").onclick=()=>{
     $("calcResult").innerHTML=`${pct.toLocaleString("fr-FR")} % de ${money(amount)}<br><strong>${money(result)}</strong>`;
     return;
   }
-  const hours=mode==="week40"?40:35,s=data.settings,normal=Math.min(hours,35),overtime=Math.max(0,Math.min(hours,43)-35);
-  const regularPay=normal*s.rate,otPay=overtime*s.ot25,seniority=(regularPay+otPay)*s.seniority/100;
-  const gross=regularPay+otPay+seniority;
-  const deductions=gross*(s.disability+s.ret1+s.ret2+s.ret3+s.dialogue+s.csg1+s.csg2)/100+s.health/4.333333;
-  const hsExemption=otPay*s.hsExempt/100;
-  const net=gross-deductions+hsExemption;
-  calcWeekAmounts={hours,gross,net};
-  showWeekAmount(calcWeekDisplay);
+  const c=activeCycle();
+  if(!c){alert("Crée ou sélectionne d'abord un cycle dans l'onglet Cycles.");return}
+  const hours=Number($("calcExtraHours").value);
+  if($("calcExtraHours").value===""||!Number.isFinite(hours)||hours<0){alert("Saisis un nombre d'heures valide (0 ou plus).");return}
+  const estimate=compute(c,hours);
+  calcCycleAmounts={hours,gross:estimate.gross,net:estimate.net,cycleName:c.name};
+  showCycleAmount(calcCycleDisplay);
 };
 $("settingsToggle").onclick=()=>switchTab("settings");if(localStorage.getItem("salaryTheme")==="light")document.documentElement.classList.add("light");
 const now=new Date();$("homeMonth").value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;$("homeMonth").onchange=render;$("activeCycle")?.addEventListener("change",()=>render());loadSettings();clearCycleForm();render();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));

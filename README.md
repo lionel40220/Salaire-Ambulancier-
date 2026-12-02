@@ -27,3 +27,6 @@ Le moteur `salary-core.js` reprend les formules documentées de la feuille `SALA
 
 ## Installation Android
 La PWA nécessite une adresse HTTPS. Ouvrir le site dans Chrome Android puis choisir « Installer l'application » ou « Ajouter à l'écran d'accueil ». Le service worker met en cache les fichiers de l'application.
+
+
+V26 : la calculatrice propose une estimation à la fin du cycle. Les heures saisies sont ajoutées à la dernière semaine du cycle sélectionné, puis les seuils hebdomadaires d’heures supplémentaires sont recalculés.
