@@ -45,16 +45,31 @@
     const s={...DEFAULTS,...(settings||{})};
     const inRange=d=>range?d>=range.start&&d<=range.end:(!month||String(d||"").startsWith(month));
     const source=(days||[]).filter(d=>inRange(d.date));
-    const cpAbsenceDays=[];
-    (absences||[]).filter(a=>a.type==="Congés payés").forEach(a=>{
+    const cpAbsenceDays=[],absenceHoursByWeek={};
+    (absences||[]).forEach(a=>{
       const cur=new Date(a.start+"T12:00:00"),last=new Date(a.end+"T12:00:00");
-      while(cur<=last){const key=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;if(inRange(key)&&cur.getDay()!==0)cpAbsenceDays.push(key);cur.setDate(cur.getDate()+1)}
+      const isSick=a.type==="Arrêt maladie";
+      let calendarDay=0;
+      while(cur<=last){
+        const key=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;
+        if(inRange(key)){
+          const day=cur.getDay();
+          if(a.type==="Congés payés"&&day!==0)cpAbsenceDays.push(key);
+          else if(a.type==="Arrêt de travail"&&day!==0)absenceHoursByWeek[isoWeek(key)]=(absenceHoursByWeek[isoWeek(key)]||0)+7;
+          else if(isSick){
+            // Les 3 premiers jours calendaires de l'arrêt sont des jours de carence.
+            if(calendarDay>=3&&day!==0)absenceHoursByWeek[isoWeek(key)]=(absenceHoursByWeek[isoWeek(key)]||0)+7;
+          }
+        }
+        calendarDay++;cur.setDate(cur.getDate()+1);
+      }
     });
     const monthDays=[...source];
     const groups={};
-    const ensure=key=>groups[key]||(groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0,absenceCpDays:0});
+    const ensure=key=>groups[key]||(groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0,absenceCpDays:0,absenceHours:0});
     monthDays.forEach(d=>{const key=isoWeek(d.date),g=ensure(key);g.days.push(d);g.tte+=Number(d.tte)||0;g.jf+=Number(d.jf)||0;g.cpj+=Number(d.cpj)||0;for(const k of ["plt","pext","as","gpj","dimfer","majHjf","dep12"])g[k]+=Number(d[k])||0});
     cpAbsenceDays.forEach(date=>{const g=ensure(isoWeek(date));g.cpj+=1;g.absenceCpDays+=1});
+    Object.entries(absenceHoursByWeek).forEach(([key,hours])=>{ensure(key).absenceHours+=hours});
     Object.keys(weekSettings||{}).forEach(key=>{if(!range&&weekOverlapsMonth(key,month)&&!groups[key])ensure(key)});
     let ot25Hours=0,ot50Hours=0,nonMajHours=0,cpDays=0;
     const weeks=Object.values(groups).sort((a,b)=>a.key.localeCompare(b.key)).map(g=>{
@@ -63,13 +78,14 @@
       const leaveWeeks=Math.max(0,Number(w.leaveWeeks)||0)+absenceFullWeeks;
       const extraCpDays=Math.max(0,Number(w.extraCpDays)||0)+absenceExtraDays;
       const paidCpDays=leaveWeeks*s.leaveDays+extraCpDays;
-      const totalHours=g.tte+leaveWeeks*s.leaveHours;
+      const cpHours=absenceFullWeeks*35+absenceExtraDays*5.5+Math.max(0,Number(w.leaveWeeks)||0)*s.leaveHours+Math.max(0,Number(w.extraCpDays)||0)*5.5;
+      const totalHours=g.tte+cpHours+g.absenceHours;
       const reducedThreshold=s.threshold-g.jf*s.jfReduction-g.cpj*s.cpReduction;
       const h25=Math.max(0,Math.min(totalHours-s.threshold,s.threshold150-s.threshold));
       const h50=Math.max(0,totalHours-s.threshold150);
       const hNon=Math.max(0,Math.min(totalHours,s.threshold)-reducedThreshold);
       ot25Hours+=h25;ot50Hours+=h50;nonMajHours+=hNon;cpDays+=paidCpDays;
-      return {...g,leaveWeeks,extraCpDays,paidCpDays,totalHours,reducedThreshold,h25,h50,hNon};
+      return {...g,leaveWeeks,extraCpDays,paidCpDays,cpHours,totalHours,reducedThreshold,h25,h50,hNon};
     });
     const sum=key=>monthDays.reduce((a,d)=>a+(Number(d[key])||0),0);
     const counts={plt:sum("plt"),pext:sum("pext"),as:sum("as"),gpj:sum("gpj"),dimfer:sum("dimfer"),majHjf:sum("majHjf"),dep12:sum("dep12")};
