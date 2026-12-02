@@ -635,3 +635,25 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
 /* V27 — icône calculatrice dessinée */
 .calculator-btn{display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
 .calculator-btn svg{display:block;width:17px;height:17px;flex:none}
+
+
+/* V28 — centrage uniforme des icônes et logos */
+.roundbtn,
+.calculator-btn,
+.gearbtn{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  text-align:center!important;
+  line-height:1!important;
+  padding:0!important;
+}
+.roundbtn svg,
+button svg,
+button img{
+  display:block;
+  flex:0 0 auto;
+  margin:auto;
+  vertical-align:middle;
+}
+button:not(.tab){text-align:center}

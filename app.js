@@ -49,16 +49,9 @@ $("compareBtn").onclick=()=>{const r=compute(),net=Number($("slipNet").value),gr
 $("slipPhoto").addEventListener("change",e=>{if(e.target.files?.[0])alert("Photo sélectionnée. La lecture automatique OCR hors ligne n'est pas intégrée dans cette version.")});$("routePhoto").addEventListener("change",e=>{const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);$("routePreview").innerHTML=`<img alt="Aperçu du carnet de route" src="${url}"><p>${esc(f.name)} · aperçu temporaire</p>`;$("routePreview").classList.remove("hidden")});$("routeToCalendar").onclick=()=>switchTab("calendar");
 function download(name,blob){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}$("exportJson").onclick=()=>download("SALAIRE_Ambulancier_sauvegarde.json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));$("importJson").onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v.days)||!v.settings)throw Error();data={...defaultData(),...v,settings:{...Core.DEFAULTS,...v.settings},cycles:v.cycles||data.cycles,absences:v.absences||[]};persist();loadSettings();alert("Sauvegarde importée.")}catch{alert("Fichier JSON invalide ou incomplet.")}finally{e.target.value=""}};$("clearAll").onclick=()=>{if(confirm("Effacer toutes les journées, cycles, absences et réglages enregistrés sur cet appareil ?")){data=defaultData();loadSettings();clearCycleForm();persist()}};
 function excelXml(){const r=compute(),c=activeCycle(),days=[["Date","Type","Début","Fin","Pause min","TTE h","Repas","Jour férié","Dépassement 12 h","Note"],...cycleDays(c).map(d=>[d.date,dayStatus(d),d.start,d.end,d.break,d.tte,d.meal||"",holidayFor(d.date),Math.max(0,(Number(d.tte)||0)-12),d.note||""])],sim=[["Rubrique","Montant / heures"],["Salaire brut",r.gross],["Cotisations estimées",r.totalDeductions],["Repas ext. hors brut",r.reimbursement],["Net estimé",r.net],["Heures HS 25 %",r.ot25Hours],["Heures HS 50 %",r.ot50Hours],["Heures non majorées",r.nonMajHours]];const x=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");const sheet=(n,rows)=>`<Worksheet ss:Name="${n}"><Table>${rows.map(row=>"<Row>"+row.map(v=>`<Cell><Data ss:Type="${typeof v==="number"?"Number":"String"}">${x(v)}</Data></Cell>`).join("")+"</Row>").join("")}</Table></Worksheet>`;return `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet("Journées",days)}${sheet("Simulation",sim)}</Workbook>`}$("exportExcel").onclick=()=>download("SALAIRE_Ambulancier_cycle.xls",new Blob([excelXml()],{type:"application/vnd.ms-excel;charset=utf-8"}));$("printPdf").onclick=()=>window.print();$("exportPdfSettings").onclick=()=>{switchTab("calendar");window.print()};$("themeToggle").onclick=()=>{document.documentElement.classList.toggle("light");localStorage.setItem("salaryTheme",document.documentElement.classList.contains("light")?"light":"dark")};
-// Calculatrice : pourcentage d'un montant ou estimation d'une semaine de 35 h / 40 h.
-const calcOverlay=$("calculatorOverlay"),calcMode=$("calcMode"),calcAmount=$("calcAmount"),calcPercent=$("calcPercent");
+// Calculatrice : estimation à la fin du cycle avec des heures ajoutées à sa dernière semaine.
+const calcOverlay=$("calculatorOverlay");
 let calcCycleAmounts=null,calcCycleDisplay="gross";
-function updateCalcFields(){
-  const mode=calcMode.value,isPercent=mode==="percent";
-  $("calcPercentPanel").classList.toggle("hidden",!isPercent);
-  $("calcCyclePanel").classList.toggle("hidden",isPercent);
-  $("calcResult").textContent=isPercent?"Saisis les valeurs puis appuie sur Calculer.":"Saisis les heures à ajouter puis appuie sur Calculer.";
-  calcCycleAmounts=null;
-}
 function showCycleAmount(kind){
   if(!calcCycleAmounts)return;
   calcCycleDisplay=kind;
@@ -67,23 +60,12 @@ function showCycleAmount(kind){
   const amount=kind==="gross"?calcCycleAmounts.gross:calcCycleAmounts.net;
   $("calcResult").innerHTML=`Estimation du ${kind==="gross"?"brut":"net"} à la fin du cycle<br><strong>${money(amount)}</strong><br><span class="smalltext">Cycle : ${esc(calcCycleAmounts.cycleName)} · Heures ajoutées : ${calcCycleAmounts.hours.toLocaleString("fr-FR")} h</span>`;
 }
-calcMode.addEventListener("change",updateCalcFields);
-$("calculatorToggle").onclick=()=>{calcOverlay.classList.remove("hidden");updateCalcFields();if(calcMode.value==="percent")calcAmount.focus();else $("calcExtraHours").focus()};
+$("calculatorToggle").onclick=()=>{calcOverlay.classList.remove("hidden");$("calcExtraHours").focus()};
 $("calculatorClose").onclick=()=>calcOverlay.classList.add("hidden");calcOverlay.addEventListener("click",e=>{if(e.target===calcOverlay)calcOverlay.classList.add("hidden")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")calcOverlay.classList.add("hidden")});
-$("calcUseGross").onclick=()=>{calcAmount.value=compute().gross.toFixed(2);calcAmount.focus()};
-$("calcUseNet").onclick=()=>{calcAmount.value=compute().net.toFixed(2);calcAmount.focus()};
 $("calcShowGross").onclick=()=>showCycleAmount("gross");
 $("calcShowNet").onclick=()=>showCycleAmount("net");
 $("calcRun").onclick=()=>{
-  const mode=calcMode.value;
-  if(mode==="percent"){
-    const amount=Number(calcAmount.value),pct=Number(calcPercent.value);
-    if(calcAmount.value===""||!Number.isFinite(amount)||amount<0||calcPercent.value===""||!Number.isFinite(pct)){alert("Saisis un montant et un pourcentage valides.");return}
-    const result=amount*pct/100;
-    $("calcResult").innerHTML=`${pct.toLocaleString("fr-FR")} % de ${money(amount)}<br><strong>${money(result)}</strong>`;
-    return;
-  }
   const c=activeCycle();
   if(!c){alert("Crée ou sélectionne d'abord un cycle dans l'onglet Cycles.");return}
   const hours=Number($("calcExtraHours").value);
