@@ -488,3 +488,13 @@ select{min-height:42px;border:1px solid var(--line);border-radius:10px;padding:9
   #calendar .calendar-grid{grid-auto-rows:31px!important}
   #calendar .cal-cell,#calendar .cal-empty{height:31px!important;min-height:31px!important;max-height:31px!important}
 }
+
+/* V19 — augmentation de la hauteur des cases du calendrier de 4 px */
+@media (max-width:540px){
+  #calendar .calendar-grid{grid-auto-rows:40px!important}
+  #calendar .cal-cell,#calendar .cal-empty{height:40px!important;min-height:40px!important;max-height:40px!important}
+}
+@media (max-width:540px) and (max-height:700px){
+  #calendar .calendar-grid{grid-auto-rows:35px!important}
+  #calendar .cal-cell,#calendar .cal-empty{height:35px!important;min-height:35px!important;max-height:35px!important}
+}
