@@ -704,11 +704,18 @@ button:not(.tab){text-align:center}
 .calc-missing-weeks strong{font-size:17px;color:var(--accent)}
 @media(max-width:540px){#absences>.card{padding:11px;margin:8px 0}#absences .formgrid{gap:6px}#absences label{font-size:11px}}
 
-
-/* V33 — jours hors mois assombris et numéros de semaine */
-#calendar .cal-outside-month{background:#171b20!important;border-color:#242a30!important;color:#59616a!important;opacity:1}
-#calendar .cal-outside-month b{color:#59616a!important}
-#calendar .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:14px}
-#calendar .cal-week-number{font-size:8px;line-height:1;color:var(--muted);font-weight:750;opacity:.85;white-space:nowrap}
-#calendar .cal-outside-month .cal-week-number{color:#59616a!important}
-#calendar .cal-open .cal-day-head{width:100%}
+/* Calendrier avec colonne de semaine ISO et jours hors mois */
+#calendar .calendar-grid{grid-template-columns:minmax(34px,.68fr) repeat(7,minmax(0,1fr))!important}
+#calendar .cal-week-info{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--text);text-align:center;overflow:hidden}
+#calendar .cal-week-info b{font-size:10px;line-height:1.1}
+#calendar .cal-week-info small{font-size:8px;line-height:1.1;color:var(--muted);white-space:nowrap}
+#calendar .cal-week-heading{font-size:8px;line-height:1.1}
+#calendar .cal-cell.outside-month{background:#252a31!important;border-color:#343b44!important;color:#89919b!important;opacity:.78}
+#calendar .cal-cell.outside-month .cal-open{color:#89919b!important}
+#calendar .cal-cell.outside-month small{color:#737d88!important}
+#calendar .cal-cell.outside-month.today{border-color:var(--accent)!important;opacity:1}
+@media(max-width:540px){
+ #calendar .calendar-grid{grid-template-columns:minmax(30px,.62fr) repeat(7,minmax(0,1fr))!important}
+ #calendar .cal-week-info b{font-size:9px}
+ #calendar .cal-week-info small{font-size:7px}
+}

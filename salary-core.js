@@ -45,27 +45,33 @@
     const s={...DEFAULTS,...(settings||{})};
     const inRange=d=>range?d>=range.start&&d<=range.end:(!month||String(d||"").startsWith(month));
     const source=(days||[]).filter(d=>inRange(d.date));
-    const cpAbsenceDays=new Set(),absenceDatesByWeek={};
-    const addAbsenceDate=(key)=>{const week=isoWeek(key);if(!absenceDatesByWeek[week])absenceDatesByWeek[week]=new Set();absenceDatesByWeek[week].add(key)};
+    const cpAbsenceDays=[],absenceEligibleDaysByWeek={};
     (absences||[]).forEach(a=>{
       const cur=new Date(a.start+"T12:00:00"),last=new Date(a.end+"T12:00:00");
       const isSick=a.type==="Arrêt maladie";
-      let calendarDay=0;
+      // Les trois jours de carence sont choisis explicitement dans le formulaire.
+      // Compatibilité : les anciens arrêts sans dates enregistrées gardent les 3 premiers jours.
+      const waitingDates=new Set(isSick?(Array.isArray(a.carenceDates)&&a.carenceDates.length===3?a.carenceDates:(()=>{const out=[],d=new Date(a.start+"T12:00:00");for(let n=0;n<3;n++){out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`);d.setDate(d.getDate()+1)}return out})()):[]);
       while(cur<=last){
         const key=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;
-        if(inRange(key)){
-          const day=cur.getDay();
-          if(day!==0){
-            if(a.type==="Congés payés")cpAbsenceDays.add(key);
-            else if(a.type==="Arrêt de travail")addAbsenceDate(key);
-            else if(isSick&&calendarDay>=3)addAbsenceDate(key);
+        const day=cur.getDay();
+        // Le dimanche ne génère jamais d'heures ; une date de carence peut néanmoins être un dimanche.
+        const afterWaitingPeriod=!isSick||!waitingDates.has(key);
+        if(inRange(key)&&day!==0&&afterWaitingPeriod){
+          if(a.type==="Congés payés")cpAbsenceDays.push(key);
+          else if(a.type==="Arrêt de travail"||isSick){
+            const week=isoWeek(key);
+            (absenceEligibleDaysByWeek[week]||(absenceEligibleDaysByWeek[week]=new Set())).add(key);
           }
         }
-        calendarDay++;cur.setDate(cur.getDate()+1);
+        cur.setDate(cur.getDate()+1);
       }
     });
     const absenceHoursByWeek={};
-    Object.entries(absenceDatesByWeek).forEach(([week,dates])=>{const count=dates.size;absenceHoursByWeek[week]=count===6?35:count*5.5});
+    Object.entries(absenceEligibleDaysByWeek).forEach(([week,dates])=>{
+      const count=dates.size;
+      absenceHoursByWeek[week]=(count>=6?35:count*5.5);
+    });
     const monthDays=[...source];
     const groups={};
     const ensure=key=>groups[key]||(groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0,absenceCpDays:0,absenceHours:0});

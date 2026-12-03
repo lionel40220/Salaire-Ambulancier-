@@ -30,3 +30,7 @@ La PWA nécessite une adresse HTTPS. Ouvrir le site dans Chrome Android puis cho
 
 
 V26 : la calculatrice propose une estimation à la fin du cycle. Les heures saisies sont ajoutées à la dernière semaine du cycle sélectionné, puis les seuils hebdomadaires d’heures supplémentaires sont recalculés.
+
+
+### Arrêt maladie — jours de carence (V34)
+Lors de la saisie d’un arrêt maladie, trois champs permettent de choisir précisément les trois dates de carence dans la période de l’arrêt. Les dates doivent être distinctes et comprises entre les dates de début et de fin. Un dimanche peut être sélectionné comme jour de carence, mais ne génère jamais d’heures d’absence. Les anciens arrêts enregistrés sans dates de carence conservent leur ancien calcul (les trois premiers jours calendaires).
