@@ -45,7 +45,8 @@
     const s={...DEFAULTS,...(settings||{})};
     const inRange=d=>range?d>=range.start&&d<=range.end:(!month||String(d||"").startsWith(month));
     const source=(days||[]).filter(d=>inRange(d.date));
-    const cpAbsenceDays=[],absenceHoursByWeek={};
+    const cpAbsenceDays=new Set(),absenceDatesByWeek={};
+    const addAbsenceDate=(key)=>{const week=isoWeek(key);if(!absenceDatesByWeek[week])absenceDatesByWeek[week]=new Set();absenceDatesByWeek[week].add(key)};
     (absences||[]).forEach(a=>{
       const cur=new Date(a.start+"T12:00:00"),last=new Date(a.end+"T12:00:00");
       const isSick=a.type==="Arrêt maladie";
@@ -54,16 +55,17 @@
         const key=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;
         if(inRange(key)){
           const day=cur.getDay();
-          if(a.type==="Congés payés"&&day!==0)cpAbsenceDays.push(key);
-          else if(a.type==="Arrêt de travail"&&day!==0)absenceHoursByWeek[isoWeek(key)]=(absenceHoursByWeek[isoWeek(key)]||0)+7;
-          else if(isSick){
-            // Les 3 premiers jours calendaires de l'arrêt sont des jours de carence.
-            if(calendarDay>=3&&day!==0)absenceHoursByWeek[isoWeek(key)]=(absenceHoursByWeek[isoWeek(key)]||0)+7;
+          if(day!==0){
+            if(a.type==="Congés payés")cpAbsenceDays.add(key);
+            else if(a.type==="Arrêt de travail")addAbsenceDate(key);
+            else if(isSick&&calendarDay>=3)addAbsenceDate(key);
           }
         }
         calendarDay++;cur.setDate(cur.getDate()+1);
       }
     });
+    const absenceHoursByWeek={};
+    Object.entries(absenceDatesByWeek).forEach(([week,dates])=>{const count=dates.size;absenceHoursByWeek[week]=count===6?35:count*5.5});
     const monthDays=[...source];
     const groups={};
     const ensure=key=>groups[key]||(groups[key]={key,days:[],tte:0,jf:0,cpj:0,plt:0,pext:0,as:0,gpj:0,dimfer:0,majHjf:0,dep12:0,absenceCpDays:0,absenceHours:0});

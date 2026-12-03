@@ -703,3 +703,12 @@ button:not(.tab){text-align:center}
 .calc-missing-weeks{margin:8px 0;padding:9px 11px;border-radius:10px;background:var(--panel);font-size:13px}
 .calc-missing-weeks strong{font-size:17px;color:var(--accent)}
 @media(max-width:540px){#absences>.card{padding:11px;margin:8px 0}#absences .formgrid{gap:6px}#absences label{font-size:11px}}
+
+
+/* V33 — jours hors mois assombris et numéros de semaine */
+#calendar .cal-outside-month{background:#171b20!important;border-color:#242a30!important;color:#59616a!important;opacity:1}
+#calendar .cal-outside-month b{color:#59616a!important}
+#calendar .cal-day-head{display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:14px}
+#calendar .cal-week-number{font-size:8px;line-height:1;color:var(--muted);font-weight:750;opacity:.85;white-space:nowrap}
+#calendar .cal-outside-month .cal-week-number{color:#59616a!important}
+#calendar .cal-open .cal-day-head{width:100%}
