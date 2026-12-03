@@ -18,16 +18,17 @@
 <nav class="tabs" aria-label="Navigation principale">
   <button class="tab active" data-tab="calendar">Calendrier</button>
   <button class="tab" data-tab="cycles">Cycles</button>
-  <button class="tab" data-tab="compare">Bulletin</button>
+  <button class="tab" data-tab="absences">Absences</button>
   <button class="tab" data-tab="routes">Carnet de route</button>
 </nav>
 <div id="calculatorOverlay" class="calculator-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="calculatorTitle">
   <section class="calculator-card">
     <div class="section-head"><h2 id="calculatorTitle">Calculatrice de paie</h2><button id="calculatorClose" class="textbtn" aria-label="Fermer la calculatrice">✕</button></div>
-    <p class="muted smalltext">Estimation à la fin du cycle sélectionné</p>
+    <p class="muted smalltext">Estimation du salaire à la fin du cycle sélectionné</p>
     <div id="calcCyclePanel" class="hidden">
-      <p class="muted smalltext">Ajoute les heures souhaitées au total du cycle sélectionné. Elles seront comptabilisées dans la dernière semaine du cycle pour recalculer les heures supplémentaires.</p>
-      <label>Nombre d'heures à ajouter<input id="calcExtraHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 8"></label>
+      <p class="muted smalltext">Ajoute le nombre d’heures souhaité pour chaque semaine restant à effectuer. Le nombre de semaines restantes est détecté automatiquement selon la date du jour et la fin du cycle.</p>
+      <p class="calc-missing-weeks">Semaines restantes : <strong id="calcMissingWeeks">—</strong></p>
+      <label>Heures à ajouter par semaine restante<input id="calcExtraHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 35"></label>
       <div class="calc-amount-buttons">
         <button id="calcShowGross" class="secondary" type="button">Montant du brut</button>
         <button id="calcShowNet" class="secondary" type="button">Montant du net</button>
@@ -35,7 +36,7 @@
     </div>
     <button id="calcRun" class="primary full">Calculer</button>
     <div id="calcResult" class="calculator-result" aria-live="polite">Saisis les valeurs puis appuie sur Calculer.</div>
-    <p class="muted smalltext">L'estimation reprend les données et les taux du cycle sélectionné. Les heures ajoutées sont placées dans sa dernière semaine ; les seuils hebdomadaires d'heures supplémentaires sont recalculés. Le résultat reste indicatif et ne remplace pas un bulletin réel.</p>
+    <p class="muted smalltext">L'estimation reprend les données et les taux du cycle sélectionné. Les heures sont ajoutées à chaque semaine restante du cycle ; les seuils hebdomadaires d’heures supplémentaires sont recalculés. Le résultat reste indicatif et ne remplace pas un bulletin réel.</p>
   </section>
 </div>
 <main>
@@ -83,24 +84,14 @@
   </div>
 </section>
 <section id="cycles" class="panel">
-  <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles et absences</h2>
+  <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles</h2>
   <div class="card"><h3>Créer ou modifier un cycle</h3><div class="formgrid"><label>Nom du cycle<input id="cycleName" value="Cycle 1"></label><label>Durée<select id="cycleWeeks"><option value="4">4 semaines</option><option value="5">5 semaines</option></select></label><label>Date de début<input id="cycleStart" type="date"></label><label>Date de fin<input id="cycleEnd" type="date"></label></div><button id="saveCycle" class="primary full">Enregistrer le cycle</button><p class="muted smalltext">Les dates de début et de fin se gèrent uniquement ici. Tu peux créer plusieurs cycles pour toute l'année.</p></div>
   <div class="card"><h3>Mes cycles</h3><div id="cyclesList" class="week-list"></div></div>
+</section>
+<section id="absences" class="panel">
+  <div class="eyebrow">GESTION DES ABSENCES</div><h2>Absences</h2>
   <div class="card"><h3>Ajouter une absence</h3><div class="formgrid"><label>Type<select id="absenceType"><option>Congés payés</option><option>Arrêt maladie</option><option>Arrêt de travail</option></select></label><label>Date de début<input id="absenceStart" type="date"></label><label>Date de fin<input id="absenceEnd" type="date"></label></div><button id="saveAbsence" class="primary full">Enregistrer l'absence</button><p class="muted smalltext">Congés payés : 35 h par semaine complète (du lundi au samedi), ou 5 h 30 par jour isolé. Arrêt maladie : 3 jours calendaires de carence, puis 7 h par jour du lundi au samedi. Arrêt de travail : 7 h par jour du lundi au samedi. Ces heures alimentent le calcul hebdomadaire ; aucune indemnité spécifique non prévue dans le classeur n'est ajoutée.</p></div>
   <div class="card"><h3>Absences enregistrées</h3><div id="absencesList" class="week-list"></div></div>
-</section>
-<section id="compare" class="panel">
-  <div class="eyebrow">VÉRIFICATION DE LA PAIE</div><h2>Bulletin de salaire</h2>
-  <div class="card">
-    <label>Photo ou fichier du bulletin<input id="slipPhoto" type="file" accept="image/*,application/pdf" capture="environment"></label>
-    <p class="muted smalltext">La photo peut être consultée sur ton téléphone. La reconnaissance automatique du texte n'est pas garantie par le navigateur ; vérifie et saisis les montants lus avant comparaison.</p>
-    <label>Net payé (€)<input id="slipNet" type="number" step="0.01" placeholder="Ex. 2 140,50"></label>
-    <label>Brut (€)<input id="slipGross" type="number" step="0.01" placeholder="Facultatif"></label>
-    <label>Total cotisations (€)<input id="slipDeductions" type="number" step="0.01" placeholder="Facultatif"></label>
-    <div class="button-row right"><button id="compareBtn" class="primary">Comparer au calcul</button></div>
-    <div id="comparison" class="comparison muted">Saisis les montants du bulletin pour calculer les écarts.</div>
-  </div>
-  <div class="notice">Un écart est un point à examiner, pas automatiquement une erreur. Les rubriques du bulletin peuvent avoir des assiettes, plafonds ou régularisations qui ne figurent pas dans le classeur. Aucune correction de réglage ne sera appliquée sans ton accord.</div>
 </section>
 <section id="routes" class="panel">
   <div class="eyebrow">IMPORT DU CARNET DE ROUTE</div><h2>Carnets de route</h2>
