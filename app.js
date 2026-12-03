@@ -63,19 +63,21 @@ function showCycleAmount(kind){
 $("calculatorToggle").onclick=()=>{calcOverlay.classList.remove("hidden");const c=activeCycle(),weeks=remainingCycleWeekEnds(c);$("calcMissingWeeks").textContent=String(weeks.length);$("calcExtraHours").focus()};
 $("calculatorClose").onclick=()=>calcOverlay.classList.add("hidden");calcOverlay.addEventListener("click",e=>{if(e.target===calcOverlay)calcOverlay.classList.add("hidden")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")calcOverlay.classList.add("hidden")});
-$("calcShowGross").onclick=()=>showCycleAmount("gross");
-$("calcShowNet").onclick=()=>showCycleAmount("net");
-$("calcRun").onclick=()=>{
+function calculateCycleAmount(kind){
   const c=activeCycle();
   if(!c){alert("Crée ou sélectionne d'abord un cycle dans l'onglet Cycles.");return}
-  const hours=Number($("calcExtraHours").value);
-  if($("calcExtraHours").value===""||!Number.isFinite(hours)||hours<0){alert("Saisis un nombre d'heures valide (0 ou plus).");return}
+  const raw=$("calcExtraHours").value;
+  const hours=Number(raw);
+  if(raw===""||!Number.isFinite(hours)||hours<0){alert("Saisis le nombre d'heures souhaité par semaine (0 ou plus).");$("calcExtraHours").focus();return}
   const weeks=remainingCycleWeekEnds(c);
   if(!weeks.length){alert("Aucune semaine ne reste dans ce cycle. Vérifie le cycle sélectionné ou sa date de fin.");return}
   const estimate=compute(c,hours);
   calcCycleAmounts={hoursPerWeek:hours,weeks:weeks.length,totalHours:hours*weeks.length,gross:estimate.gross,net:estimate.net,cycleName:c.name};
-  showCycleAmount(calcCycleDisplay);
-};
+  showCycleAmount(kind);
+}
+$("calcShowGross").onclick=()=>calculateCycleAmount("gross");
+$("calcShowNet").onclick=()=>calculateCycleAmount("net");
+$("calcRun").onclick=()=>calculateCycleAmount(calcCycleDisplay);
 $("settingsToggle").onclick=()=>switchTab("settings");if(localStorage.getItem("salaryTheme")==="light")document.documentElement.classList.add("light");
 setInterval(()=>{if($("homeMonth").value===today().slice(0,7))renderCalendar();},60000);
 const now=new Date();$("homeMonth").value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;$("homeMonth").onchange=render;$("activeCycle")?.addEventListener("change",()=>render());loadSettings();clearCycleForm();render();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
