@@ -85,8 +85,9 @@
           <p class="muted smalltext">Les jours de carence sont facultatifs. Tu peux en sélectionner zéro, un, deux ou trois.</p>
         </div>
       </div>
+      <label id="dayStartField" class="hidden">Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label>
+      <label id="dayEndField" class="hidden">Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label>
       <div id="dayWorkFields" class="formgrid">
-        <div class="time-row"><label>Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label><label>Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label></div>
         <div class="work-options-row">
           <label>Pause (min)<input id="fBreak" type="number" min="0" step="5" placeholder="0"></label>
           <label>Repas<select id="fMeal"><option value="">Aucun</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>

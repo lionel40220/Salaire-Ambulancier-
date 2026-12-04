@@ -52,3 +52,7 @@ Mise à jour V43 : les champs Début et Fin de la journée travaillée s'étiren
 - Alignement des champs Début et Fin sur les deux colonnes Date et Type de journée.
 - Pause, Repas et Garde occupent ensemble toute la largeur.
 - Le champ Note occupe toute la largeur disponible.
+
+
+## Version 47 — alignement des horaires
+Les champs Début et Fin sont désormais deux éléments directs de la grille principale de l'éditeur : Début sous Date et Fin sous Type de journée. Les champs Pause, Repas, Garde et Note restent sur toute la largeur.
