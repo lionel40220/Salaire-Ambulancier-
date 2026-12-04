@@ -68,9 +68,10 @@
       }
     });
     const absenceHoursByWeek={};
+    const dailyAbsenceHours=35/6; // 5 h 50 min par jour ouvrable
     Object.entries(absenceEligibleDaysByWeek).forEach(([week,dates])=>{
       const count=dates.size;
-      absenceHoursByWeek[week]=(count>=6?35:count*5.5);
+      absenceHoursByWeek[week]=count*dailyAbsenceHours;
     });
     const monthDays=[...source];
     const groups={};
@@ -86,7 +87,7 @@
       const leaveWeeks=Math.max(0,Number(w.leaveWeeks)||0)+absenceFullWeeks;
       const extraCpDays=Math.max(0,Number(w.extraCpDays)||0)+absenceExtraDays;
       const paidCpDays=leaveWeeks*s.leaveDays+extraCpDays;
-      const cpHours=absenceFullWeeks*35+absenceExtraDays*5.5+Math.max(0,Number(w.leaveWeeks)||0)*s.leaveHours+Math.max(0,Number(w.extraCpDays)||0)*5.5;
+      const cpHours=g.absenceCpDays*dailyAbsenceHours+Math.max(0,Number(w.leaveWeeks)||0)*s.leaveHours+Math.max(0,Number(w.extraCpDays)||0)*dailyAbsenceHours;
       const totalHours=g.tte+cpHours+g.absenceHours;
       const reducedThreshold=s.threshold-g.jf*s.jfReduction-g.cpj*s.cpReduction;
       const h25=Math.max(0,Math.min(totalHours-s.threshold,s.threshold150-s.threshold));

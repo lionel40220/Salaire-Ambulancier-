@@ -28,6 +28,6 @@
 - Le calendrier reconnaît les jours fériés nationaux de France métropolitaine et distingue visuellement le 1er mai. La détection visuelle ne remplit pas automatiquement les rubriques de majoration fériée ou dimanche : les colonnes de la feuille de référence ne suffisent pas à déterminer sans ambiguïté le traitement de chaque situation.
 - Les congés payés saisis en plage de dates sont pris en compte dans le modèle de CP de l'application. Les arrêts maladie et arrêts de travail sont affichés, mais aucune indemnisation n'est ajoutée faute de formule correspondante dans `SALAIRE - REF`.
 - `T20:X20` contient des références croisées qui semblent décalées. L'application utilise la valeur de 5,8 h indiquée en Z19 comme réduction unitaire CP J.
-- Le modèle de congé complet reprend 35 h ajoutées par semaine et 6 jours CP par semaine (références T4 et T21). Les congés partiels sont comptés en jours ouvrés du lundi au samedi dans le suivi d'absence.
+- Les congés payés saisis par plage de dates ajoutent 5 h 50 min par jour du lundi au samedi, soit 35 h pour six jours. Les six jours restent comptés pour le suivi des jours CP. Les dimanches restent visibles dans le calendrier mais ne génèrent pas d'heures de congé.
 - Les cotisations sont une estimation simplifiée : les éventuelles assiettes, plafonds et régularisations du bulletin réel ne sont pas reproduits.
 - Le salaire brut/net est une estimation de contrôle, pas un bulletin officiel.
