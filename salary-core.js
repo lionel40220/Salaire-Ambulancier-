@@ -49,9 +49,9 @@
     (absences||[]).forEach(a=>{
       const cur=new Date(a.start+"T12:00:00"),last=new Date(a.end+"T12:00:00");
       const isSick=a.type==="Arrêt maladie";
-      // Les trois jours de carence sont choisis explicitement dans le formulaire.
-      // Compatibilité : les anciens arrêts sans dates enregistrées gardent les 3 premiers jours.
-      const waitingDates=new Set(isSick?(Array.isArray(a.carenceDates)&&a.carenceDates.length===3?a.carenceDates:(()=>{const out=[],d=new Date(a.start+"T12:00:00");for(let n=0;n<3;n++){out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`);d.setDate(d.getDate()+1)}return out})()):[]);
+      // Les jours de carence sont facultatifs dans les nouveaux arrêts.
+      // Compatibilité : les anciens arrêts sans champ carenceDates gardent les 3 premiers jours.
+      const waitingDates=new Set(isSick?(Array.isArray(a.carenceDates)?a.carenceDates:(()=>{const out=[],d=new Date(a.start+"T12:00:00");for(let n=0;n<3;n++){out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`);d.setDate(d.getDate()+1)}return out})()):[]);
       while(cur<=last){
         const key=`${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,"0")}-${String(cur.getDate()).padStart(2,"0")}`;
         const day=cur.getDay();

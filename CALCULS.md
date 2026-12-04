@@ -34,4 +34,4 @@
 
 
 ## Saisie des absences depuis le calendrier (v38)
-Les absences se créent depuis « Nouvelle journée ». Une période est enregistrée avec sa date de début et sa date de fin. Les congés payés et arrêts de travail conservent le calcul de 35 h par semaine complète (5 h 50 par jour du lundi au samedi). Pour un arrêt maladie, les trois dates de carence sont choisies individuellement ; les dates de carence ne génèrent pas d’heures.
+Les absences se créent depuis « Nouvelle journée ». Une période est enregistrée avec sa date de début et sa date de fin. Les congés payés et arrêts de travail conservent le calcul de 35 h par semaine complète (5 h 50 par jour du lundi au samedi). Pour un arrêt maladie, de zéro à trois dates de carence peuvent être choisies individuellement ; seules les dates renseignées sont exclues du calcul. Les anciens arrêts sans liste de dates conservent la règle historique des trois premiers jours calendaires.
