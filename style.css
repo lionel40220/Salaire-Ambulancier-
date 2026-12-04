@@ -740,3 +740,24 @@ button:not(.tab){text-align:center}
  #dayEditor .carence-date-grid label{font-size:11px}
  #dayEditor .day-editor-actions{position:static;justify-content:flex-end;margin-top:8px}
 }
+
+
+/* V41 — éditeur plus compact pour garder le récapitulatif du net accessible */
+#dayEditor{padding:10px;gap:5px}
+#dayEditor>.section-head{margin:0 0 4px;gap:6px}
+#dayEditor>.formgrid{gap:5px 8px}
+#dayEditor label{margin:3px 0;gap:3px;font-size:11px}
+#dayEditor input,#dayEditor select,#dayEditor textarea{padding:7px 8px;font-size:13px;min-height:34px}
+#dayEditor #dayWorkFields:not(.hidden){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+#dayEditor #dayWorkFields .time-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dayEditor #dayWorkFields .auto-pay-info,#dayEditor #dayWorkFields label:has(#fNote){grid-column:1/-1}
+#dayEditor #dayWorkFields .auto-pay-info{margin:1px 0;font-size:10px;line-height:1.3}
+#dayEditor #dayWorkFields textarea{min-height:48px}
+#dayEditor .day-editor-actions{padding-top:6px;margin-top:3px}
+@media(max-width:540px){
+ #dayEditor>.formgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 7px}
+ #dayEditor .absence-fields{grid-column:1/-1}
+ #dayEditor .carence-date-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #dayEditor .carence-date-grid label{font-size:10px}
+ #dayEditor .day-editor-actions{margin-top:5px}
+}
