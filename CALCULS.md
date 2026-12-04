@@ -31,3 +31,7 @@
 - Les congés payés saisis par plage de dates ajoutent 5 h 50 min par jour du lundi au samedi, soit 35 h pour six jours. Les six jours restent comptés pour le suivi des jours CP. Les dimanches restent visibles dans le calendrier mais ne génèrent pas d'heures de congé.
 - Les cotisations sont une estimation simplifiée : les éventuelles assiettes, plafonds et régularisations du bulletin réel ne sont pas reproduits.
 - Le salaire brut/net est une estimation de contrôle, pas un bulletin officiel.
+
+
+## Saisie des absences depuis le calendrier (v38)
+Les absences se créent depuis « Nouvelle journée ». Une période est enregistrée avec sa date de début et sa date de fin. Les congés payés et arrêts de travail conservent le calcul de 35 h par semaine complète (5 h 50 par jour du lundi au samedi). Pour un arrêt maladie, les trois dates de carence sont choisies individuellement ; les dates de carence ne génèrent pas d’heures.
