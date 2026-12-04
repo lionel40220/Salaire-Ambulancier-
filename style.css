@@ -777,3 +777,25 @@ button:not(.tab){text-align:center}
  #dayEditor #dayWorkFields .work-options-row input,
  #dayEditor #dayWorkFields .work-options-row select{font-size:12px;padding:6px 4px;min-height:32px}
 }
+
+/* V43 — les champs Début et Fin occupent mieux toute la largeur disponible */
+#dayEditor #dayWorkFields .time-row{
+  width:100%;
+  min-width:0;
+  justify-self:stretch;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:12px;
+}
+#dayEditor #dayWorkFields .time-row label{
+  display:flex;
+  width:100%;
+  min-width:0;
+}
+#dayEditor #dayWorkFields .time-row label input{
+  display:block;
+  width:100%;
+  min-width:0;
+}
+@media(max-width:540px){
+  #dayEditor #dayWorkFields .time-row{gap:12px}
+}

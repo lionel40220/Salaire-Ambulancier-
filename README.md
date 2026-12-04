@@ -44,3 +44,5 @@ Le formulaire affiche les horaires, pauses, repas, gardes et notes uniquement po
 
 
 Mise à jour V42 : dans la saisie d’une journée travaillée, les horaires de début et de fin restent sur la même ligne avec davantage d’espace entre eux. La pause, le repas et la garde sont regroupés sur une seule ligne juste en dessous.
+
+Mise à jour V43 : les champs Début et Fin de la journée travaillée s'étirent sur toute la largeur disponible, avec un espacement maîtrisé entre les deux.
