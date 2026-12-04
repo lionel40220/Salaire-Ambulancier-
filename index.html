@@ -87,9 +87,11 @@
       </div>
       <div id="dayWorkFields" class="formgrid">
         <div class="time-row"><label>Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label><label>Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label></div>
-        <label>Pause non payée (minutes)<input id="fBreak" type="number" min="0" step="5" placeholder="0"></label>
-        <label>Repas<select id="fMeal"><option value="">Aucun repas</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
-        <label>Garde<select id="fGarde"><option value="">Aucune</option><option value="AS">AS</option><option value="GPJ">GPJ/N</option></select></label>
+        <div class="work-options-row">
+          <label>Pause (min)<input id="fBreak" type="number" min="0" step="5" placeholder="0"></label>
+          <label>Repas<select id="fMeal"><option value="">Aucun</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
+          <label>Garde<select id="fGarde"><option value="">Aucune</option><option value="AS">AS</option><option value="GPJ">GPJ/N</option></select></label>
+        </div>
         <p class="muted smalltext auto-pay-info">Dim/Fer et Majoration HJF sont calculés automatiquement selon le jour travaillé et les horaires saisis.</p>
         <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
       </div>

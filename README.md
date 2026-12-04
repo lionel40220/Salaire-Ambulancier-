@@ -41,3 +41,6 @@ Le formulaire affiche les horaires, pauses, repas, gardes et notes uniquement po
 - Le formulaire « Nouvelle journée » adapte les champs au type de journée et gère les congés payés, arrêts maladie (0 à 3 jours de carence facultatifs) et arrêts de travail sur une période.
 - L’ancienne rubrique Absences est supprimée ; les périodes existantes restent conservées et apparaissent dans le calendrier.
 - La reconnaissance OCR automatique du planning n’est pas incluse dans cette version : la photo est consultable uniquement.
+
+
+Mise à jour V42 : dans la saisie d’une journée travaillée, les horaires de début et de fin restent sur la même ligne avec davantage d’espace entre eux. La pause, le repas et la garde sont regroupés sur une seule ligne juste en dessous.
