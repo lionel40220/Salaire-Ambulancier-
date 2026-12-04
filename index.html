@@ -73,8 +73,17 @@
     <div class="formgrid">
       <label><span id="fDateLabel">Date</span><input id="fDate" type="date" required></label>
       <label>Type de journée<select id="fStatus"><option value="work">Travail</option><option value="rest">Repos / non travaillé</option><option value="leave">Congés payés</option><option value="sick">Arrêt maladie</option><option value="stop">Arrêt de travail</option></select></label>
-      <div id="dayAbsenceFields" class="formgrid hidden"><label>Date de fin<input id="fAbsenceEnd" type="date"></label>
-        <div id="dayCarenceFields" class="formgrid hidden"><label>1er jour de carence (facultatif)<input id="fCarence1" type="date"></label><label>2e jour de carence (facultatif)<input id="fCarence2" type="date"></label><label>3e jour de carence (facultatif)<input id="fCarence3" type="date"></label><p class="muted smalltext">Renseigne uniquement les jours de carence applicables. Tu peux en laisser zéro, un, deux ou trois.</p></div>
+      <div id="dayAbsenceFields" class="absence-fields hidden">
+        <label>Date de fin<input id="fAbsenceEnd" type="date"></label>
+        <div id="dayCarenceFields" class="carence-fields hidden">
+          <div class="carence-date-grid">
+            <label>1er jour de carence<input id="fCarence1" type="date"></label>
+            <label>2e jour de carence<input id="fCarence2" type="date"></label>
+            <label>3e jour de carence<input id="fCarence3" type="date"></label>
+          </div>
+          <p id="carenceSelectedSummary" class="carence-summary muted smalltext">Aucun jour de carence sélectionné.</p>
+          <p class="muted smalltext">Les jours de carence sont facultatifs. Tu peux en sélectionner zéro, un, deux ou trois.</p>
+        </div>
       </div>
       <div id="dayWorkFields" class="formgrid">
         <div class="time-row"><label>Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label><label>Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label></div>
@@ -84,7 +93,8 @@
         <p class="muted smalltext auto-pay-info">Dim/Fer et Majoration HJF sont calculés automatiquement selon le jour travaillé et les horaires saisis.</p>
         <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
       </div>
-    <div class="button-row right"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer la journée</button></div>
+    </div>
+    <div class="day-editor-actions"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer</button></div>
   </div>
 </section>
 <section id="cycles" class="panel">

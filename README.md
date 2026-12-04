@@ -32,7 +32,7 @@ La PWA nécessite une adresse HTTPS. Ouvrir le site dans Chrome Android puis cho
 V26 : la calculatrice propose une estimation à la fin du cycle. Les heures saisies sont ajoutées à la dernière semaine du cycle sélectionné, puis les seuils hebdomadaires d’heures supplémentaires sont recalculés.
 
 
-### Formulaire de journée (V39)
+### Formulaire de journée (V40)
 Le formulaire affiche les horaires, pauses, repas, gardes et notes uniquement pour une journée travaillée. Le repos ne conserve que la date et reste soumis à la détection automatique des jours fériés. Les congés payés et arrêts de travail sont saisis sur une période, sans horaires ni éléments de journée travaillée. Les arrêts maladie sont également saisis sur une période ; de zéro à trois dates de carence peuvent être renseignées. Les anciens arrêts maladie sans dates de carence enregistrées conservent leur ancien calcul (trois premiers jours calendaires).
 
 
