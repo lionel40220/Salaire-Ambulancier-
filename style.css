@@ -834,3 +834,15 @@ button:not(.tab){text-align:center}
   #dayEditor #dayWorkFields .time-row{gap:8px}
   #dayEditor #dayWorkFields .work-options-row{gap:5px}
 }
+
+/* V45 — le bloc travail prend les deux colonnes Date / Type pour aligner Début et Fin */
+#dayEditor #dayWorkFields:not(.hidden){
+  grid-column:1/-1;
+  width:100%;
+  min-width:0;
+}
+#dayEditor #dayWorkFields .time-row{
+  grid-column:1/-1;
+  width:100%;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
