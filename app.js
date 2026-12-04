@@ -26,6 +26,21 @@ function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b
 function holidays(y){const fixed=[[1,1,"Jour de l’An"],[5,1,"Fête du Travail"],[5,8,"Victoire 1945"],[7,14,"Fête nationale"],[8,15,"Assomption"],[11,1,"Toussaint"],[11,11,"Armistice"],[12,25,"Noël"]];const out={};fixed.forEach(([m,d,n])=>out[`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`]=n);const e=easterSunday(y);[[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]].forEach(([offset,n])=>{const x=new Date(e);x.setDate(x.getDate()+offset);out[isoLocal(x)]=n});return out}
 function holidayFor(date){return holidays(Number(date.slice(0,4)))[date]||""}
 function absenceFor(date){return data.absences.find(a=>date>=a.start&&date<=a.end)||null}
+function absenceHoursFor(date,absence=absenceFor(date)){
+ if(!absence)return 0;
+ const day=new Date(date+"T12:00:00").getDay();
+ if(day===0)return 0; // Le dimanche ne génère jamais d'heures d'absence.
+ if(absence.type==="Arrêt maladie"){
+  let carence=absence.carenceDates;
+  if(!Array.isArray(carence)){
+   carence=[];const d=new Date(absence.start+"T12:00:00");
+   for(let i=0;i<3;i++){carence.push(isoLocal(d));d.setDate(d.getDate()+1)}
+  }
+  if(carence.includes(date))return 0;
+ }
+ return 35/6; // 5 h 50 par jour du lundi au samedi.
+}
+function formatHours(h){const mins=Math.round((Number(h)||0)*60),hours=Math.floor(mins/60),rest=mins%60;return rest?`${hours}h${String(rest).padStart(2,"0")}`:`${hours} h`}
 function dateKey(y,m,d){return `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`}
 function renderCalendar(){
  const month=$("homeMonth").value,[y,m]=month.split("-").map(Number),first=new Date(y,m-1,1),lastOfMonth=new Date(y,m,0);
@@ -41,12 +56,18 @@ function renderCalendar(){
  for(let monday=new Date(start);monday<=end;monday.setDate(monday.getDate()+7)){
    weekCount++;
    const weekDates=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return isoLocal(d)});
-   const weekHours=data.days.filter(entry=>weekDates.includes(entry.date)&&(entry.status||"work")==="work").reduce((sum,entry)=>sum+dayHours(entry),0);
-   html+=`<div class="cal-week-info"><b>S${String(isoNum(monday)).padStart(2,"0")}</b><small>${weekHours.toLocaleString("fr-FR",{maximumFractionDigits:2})} h</small></div>`;
+   const weekHours=weekDates.reduce((sum,date)=>{
+    const entry=data.days.find(x=>x.date===date),abs=absenceFor(date);
+    if(entry)return sum+((entry.status||"work")==="work"?dayHours(entry):0);
+    return sum+absenceHoursFor(date,abs);
+   },0);
+   html+=`<div class="cal-week-info"><b>S${String(isoNum(monday)).padStart(2,"0")}</b><small>${formatHours(weekHours)}</small></div>`;
    for(const date of weekDates){
      const d=new Date(date+"T12:00:00"),day=d.getDate(),inMonth=d.getMonth()===m-1;
      const entry=data.days.find(x=>x.date===date),abs=absenceFor(date),status=entry?(entry.status||"work"):abs?(abs.type==="Congés payés"?"leave":"sick"):"none";
-     const hol=holidayFor(date),worked=!!entry&&(entry.status||"work")==="work",meal=entry?.meal||(entry?.plt>0?"PLT":entry?.pext>0?"Ext":""),details=entry?`${dayHours(entry).toLocaleString("fr-FR")} h`:abs?abs.type:"";
+     const hol=holidayFor(date),worked=!!entry&&(entry.status||"work")==="work",meal=entry?.meal||(entry?.plt>0?"PLT":entry?.pext>0?"Ext":"");
+     const absenceHours=!entry&&abs?absenceHoursFor(date,abs):0;
+     const details=entry?`${formatHours(dayHours(entry))}`:abs?(absenceHours?`${formatHours(absenceHours)} · ${abs.type}`:abs.type==="Arrêt maladie"&&new Date(date+"T12:00:00").getDay()!==0?`Carence · ${abs.type}`:abs.type):"";
      const bits=[details,meal,hol?`${hol}${worked?" · travaillé":" · non travaillé"}`:""];
      html+=`<div class="cal-cell ${status} ${inMonth?"":"outside-month"} ${date===today()?"today":""} ${hol?"holiday":""} ${date.endsWith("-05-01")?"mayday":""}" data-date="${date}" role="group" aria-label="${date}"><button type="button" class="cal-open" data-date="${date}" aria-label="Ouvrir la journée du ${day}"><b>${day}</b><small>${esc(bits.filter(Boolean).join(" · "))}</small></button>${entry?`<button type="button" class="cal-delete" data-delete="${esc(entry.id)}" aria-label="Supprimer la journée du ${day}">×</button>`:abs?`<button type="button" class="cal-delete" data-absence-delete="${esc(abs.id)}" aria-label="Supprimer l’absence du ${day}">×</button>`:""}</div>`;
    }
