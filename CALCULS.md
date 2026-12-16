@@ -35,3 +35,15 @@
 
 ## Saisie des absences depuis le calendrier (v38)
 Les absences se créent depuis « Nouvelle journée ». Une période est enregistrée avec sa date de début et sa date de fin. Les congés payés et arrêts de travail conservent le calcul de 35 h par semaine complète (5 h 50 par jour du lundi au samedi). Pour un arrêt maladie, de zéro à trois dates de carence peuvent être choisies individuellement ; seules les dates renseignées sont exclues du calcul. Les anciens arrêts sans liste de dates conservent la règle historique des trois premiers jours calendaires.
+
+## Majoration de tâche (v49)
+Élément ajouté au brut : **Salaire de base × 0,02** (1 944,08 × 0,02 = 38,8816 €). Le montant est modifiable dans ⚙ Réglages ; le bouton « Appliquer la formule » le recalcule depuis le salaire de base. Il n'entre pas dans l'assiette de l'ancienneté. Attention : ce montant est identique à la part « ancienneté » calculée sur la base (2 % de la base) — à vérifier sur le bulletin pour éviter un doublon.
+
+## Net hebdomadaire (v49)
+Sous chaque semaine ISO du calendrier : part fixe du cycle (base, ancienneté sur la base, majoration de tâche, après cotisations) répartie au jour près, plus la part variable de la semaine (HS, primes, CP, repas ext.). La somme des semaines d'un cycle égale le net estimé du cycle. Affiché uniquement pour les semaines commencées.
+
+## Calculatrice de paie (v49)
+Calcul par jour : de aujourd'hui (inclus) à la fin du cycle, chaque jour reçoit le nombre d'heures saisi. Ne sont pas comptés : samedis et dimanches à venir, jours déjà saisis, jours d'absence. Seulement dans la calculatrice ; le récapitulatif du calendrier ne projette rien.
+
+## Journée en cours (v49)
+Une journée « travail » sans heure de fin est en cours : heures effectuées = (maintenant − début − pause), arrondies au quart d'heure inférieur, intégrées au calcul tant que la fin n'est pas saisie.

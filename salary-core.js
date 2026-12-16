@@ -1,6 +1,6 @@
 (function(root){
   const DEFAULTS = {
-    base:1944.08, rate:12.79, seniority:2,
+    base:1944.08, taskBonus:38.8816, rate:12.79, seniority:2,
     ot25:15.9875, ot50:19.185, nonMaj:12.79,
     plt:9.59, pext:15.54, as:20, gpj:30, dimfer:23.90,
     majHjf:12.79, dep12:12.79, cpDed:70, cpPay:75.75,
@@ -81,6 +81,7 @@
     Object.entries(absenceHoursByWeek).forEach(([key,hours])=>{ensure(key).absenceHours+=hours});
     Object.keys(weekSettings||{}).forEach(key=>{if(!range&&weekOverlapsMonth(key,month)&&!groups[key])ensure(key)});
     let ot25Hours=0,ot50Hours=0,nonMajHours=0,cpDays=0;
+    const ratePct=s.disability+s.ret1+s.ret2+s.ret3+s.dialogue+s.csg1+s.csg2;
     const weeks=Object.values(groups).sort((a,b)=>a.key.localeCompare(b.key)).map(g=>{
       const w=(weekSettings||{})[g.key]||{};
       const absenceFullWeeks=Math.floor(g.absenceCpDays/6),absenceExtraDays=g.absenceCpDays%6;
@@ -94,7 +95,11 @@
       const h50=Math.max(0,totalHours-s.threshold150);
       const hNon=Math.max(0,Math.min(totalHours,s.threshold)-reducedThreshold);
       ot25Hours+=h25;ot50Hours+=h50;nonMajHours+=hNon;cpDays+=paidCpDays;
-      return {...g,leaveWeeks,extraCpDays,paidCpDays,cpHours,totalHours,reducedThreshold,h25,h50,hNon};
+      // Part variable de la semaine (le calcul est additif d'une semaine à l'autre).
+      const hsPayW=h25*s.ot25+h50*s.ot50,nonPayW=hNon*s.nonMaj;
+      const grossW=hsPayW+nonPayW+(hsPayW+nonPayW)*s.seniority/100+paidCpDays*(s.cpPay-s.cpDed)+g.plt*s.plt+g.as*s.as+g.gpj*s.gpj+g.dimfer*s.dimfer+g.majHjf*s.majHjf+g.dep12*s.dep12;
+      const netW=grossW*(1-ratePct/100)+hsPayW*s.hsExempt/100+g.pext*s.pext;
+      return {...g,leaveWeeks,extraCpDays,paidCpDays,cpHours,totalHours,reducedThreshold,h25,h50,hNon,grossW,netW};
     });
     const sum=key=>monthDays.reduce((a,d)=>a+(Number(d[key])||0),0);
     const counts={plt:sum("plt"),pext:sum("pext"),as:sum("as"),gpj:sum("gpj"),dimfer:sum("dimfer"),majHjf:sum("majHjf"),dep12:sum("dep12")};
@@ -102,11 +107,12 @@
     const cpDeduction=cpDays*s.cpDed,cpIndemnity=cpDays*s.cpPay;
     const seniorityBase=s.base+ot25Pay+ot50Pay+nonMajPay;
     const seniorityPay=seniorityBase*s.seniority/100;
-    const items={base:s.base,cpIndemnity,cpDeduction,ot25Pay,ot50Pay,nonMajPay,seniorityPay,pltPay:counts.plt*s.plt,asPay:counts.as*s.as,gpjPay:counts.gpj*s.gpj,dimferPay:counts.dimfer*s.dimfer,majHjfPay:counts.majHjf*s.majHjf,dep12Pay:counts.dep12*s.dep12};
-    const gross=s.base+cpIndemnity-cpDeduction+ot25Pay+ot50Pay+nonMajPay+seniorityPay+items.pltPay+items.asPay+items.gpjPay+items.dimferPay+items.majHjfPay+items.dep12Pay;
+    const items={base:s.base,taskBonusPay:s.taskBonus,cpIndemnity,cpDeduction,ot25Pay,ot50Pay,nonMajPay,seniorityPay,pltPay:counts.plt*s.plt,asPay:counts.as*s.as,gpjPay:counts.gpj*s.gpj,dimferPay:counts.dimfer*s.dimfer,majHjfPay:counts.majHjf*s.majHjf,dep12Pay:counts.dep12*s.dep12};
+    const gross=s.base+s.taskBonus+cpIndemnity-cpDeduction+ot25Pay+ot50Pay+nonMajPay+seniorityPay+items.pltPay+items.asPay+items.gpjPay+items.dimferPay+items.majHjfPay+items.dep12Pay;
     const deductions={disability:gross*s.disability/100,health:s.health,ret1:gross*s.ret1/100,ret2:gross*s.ret2/100,ret3:gross*s.ret3/100,dialogue:gross*s.dialogue/100,csg1:gross*s.csg1/100,csg2:gross*s.csg2/100,hsExemption:-(ot25Pay+ot50Pay)*s.hsExempt/100};
     const totalDeductions=Object.values(deductions).reduce((a,b)=>a+b,0),reimbursement=counts.pext*s.pext,net=gross-totalDeductions+reimbursement;
-    return {monthDays,weeks,counts,ot25Hours,ot50Hours,nonMajHours,cpDays,items,deductions,ot25Pay,ot50Pay,nonMajPay,gross,totalDeductions,reimbursement,net,totalHours:monthDays.reduce((a,d)=>a+(Number(d.tte)||0),0)};
+    const fixedNet=(s.base*(1+s.seniority/100)+s.taskBonus)*(1-ratePct/100)-s.health;
+    return {monthDays,weeks,fixedNet,counts,ot25Hours,ot50Hours,nonMajHours,cpDays,items,deductions,ot25Pay,ot50Pay,nonMajPay,gross,totalDeductions,reimbursement,net,totalHours:monthDays.reduce((a,d)=>a+(Number(d.tte)||0),0)};
   }
   const api={DEFAULTS,isoWeek,weekMondayFromKey,hoursFromTimes,calculate};
   if(typeof module!=="undefined"&&module.exports)module.exports=api;

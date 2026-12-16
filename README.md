@@ -56,3 +56,11 @@ Mise à jour V43 : les champs Début et Fin de la journée travaillée s'étiren
 
 ## Version 47 — alignement des horaires
 Les champs Début et Fin sont désormais deux éléments directs de la grille principale de l'éditeur : Début sous Date et Fin sous Type de journée. Les champs Pause, Repas, Garde et Note restent sur toute la largeur.
+
+## Version 49
+- Journée en cours (début sans fin), bandeau d'heures effectuées par quart d'heure, rappel de fin de journée (⚙ Réglages).
+- Réglages repliables, Majoration de tâche modifiable.
+- Planning : « Prendre une photo » et « Choisir dans la galerie ».
+- Net estimé sous chaque semaine ISO.
+- Calculatrice de paie par jour (hors samedis/dimanches à venir).
+Cache PWA : `v49`.

@@ -1,4 +1,4 @@
-const CACHE_NAME = "salaire-ambulancier-v48";
+const CACHE_NAME = "salaire-ambulancier-v49";
 const ASSETS=["./","./index.html","./style.css","./salary-core.js","./app.js","./manifest.webmanifest","./icon.svg","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(ASSETS))));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k))))));
@@ -10,5 +10,12 @@ self.addEventListener("fetch",event=>{
       if(response&&response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(event.request,copy))}
       return response;
     }).catch(()=>caches.match("./index.html"));
+  }));
+});
+self.addEventListener("notificationclick",event=>{
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{
+    for(const c of list){if("focus"in c)return c.focus()}
+    return self.clients.openWindow("./");
   }));
 });

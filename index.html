@@ -26,9 +26,9 @@
     <div class="section-head"><h2 id="calculatorTitle">Calculatrice de paie</h2><button id="calculatorClose" class="textbtn" aria-label="Fermer la calculatrice">✕</button></div>
     <p class="muted smalltext">Estimation du salaire à la fin du cycle sélectionné</p>
     <div id="calcCyclePanel">
-      <p class="muted smalltext">Ajoute le nombre d’heures souhaité pour chaque semaine restant à effectuer. Le nombre de semaines restantes est détecté automatiquement selon la date du jour et la fin du cycle.</p>
-      <p class="calc-missing-weeks">Semaines restantes : <strong id="calcMissingWeeks">—</strong></p>
-      <label>Heures à ajouter par semaine restante<input id="calcExtraHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 35"></label>
+      <p class="muted smalltext">Indique le nombre d’heures que tu travailles par jour. Le calcul porte sur chaque jour entre aujourd’hui et la fin du cycle ; les samedis et dimanches à venir ne sont pas comptés.</p>
+      <p class="calc-missing-weeks">Jours à travailler restants : <strong id="calcMissingDays">—</strong></p>
+      <label>Heures travaillées par jour<input id="calcExtraHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 7"></label>
       <div class="calc-amount-buttons">
         <button id="calcShowGross" class="secondary" type="button">Montant du brut</button>
         <button id="calcShowNet" class="secondary" type="button">Montant du net</button>
@@ -36,7 +36,7 @@
     </div>
     <button id="calcRun" class="primary full">Calculer</button>
     <div id="calcResult" class="calculator-result" aria-live="polite">Saisis les valeurs puis appuie sur Calculer.</div>
-    <p class="muted smalltext">L'estimation reprend les données et les taux du cycle sélectionné. Les heures sont ajoutées à chaque semaine restante du cycle ; les seuils hebdomadaires d’heures supplémentaires sont recalculés. Le résultat reste indicatif et ne remplace pas un bulletin réel.</p>
+    <p class="muted smalltext">L'estimation reprend les données et les taux du cycle sélectionné. Les heures sont ajoutées à chaque jour restant du cycle (hors samedis et dimanches à venir, jours déjà saisis et absences) ; les seuils hebdomadaires d’heures supplémentaires sont recalculés. Le résultat reste indicatif et ne remplace pas un bulletin réel.</p>
   </section>
 </div>
 <main>
@@ -48,6 +48,12 @@
       <input id="homeMonth" class="calendar-month-input" type="month" aria-label="Choisir le mois affiché">
     </label>
     <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
+  </div>
+  <div id="liveDay" class="card live-day hidden" aria-live="polite">
+    <div class="live-head"><span class="live-dot" aria-hidden="true"></span><b id="liveTitle">Journée en cours</b></div>
+    <div class="live-hours" id="liveHours">0 h</div>
+    <p id="liveInfo" class="muted smalltext"></p>
+    <button id="liveFinish" class="secondary full" type="button">Saisir l’heure de fin</button>
   </div>
   <div class="calendar-grid" id="calendarGrid"></div>
   <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span><span>● Jour férié</span></div>
@@ -86,13 +92,14 @@
         </div>
       </div>
       <label id="dayStartField" class="hidden">Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label>
-      <label id="dayEndField" class="hidden">Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label>
+      <label id="dayEndField" class="hidden">Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930 (ou vide)"></label>
       <div id="dayWorkFields" class="formgrid">
         <div class="work-options-row">
           <label>Pause (min)<input id="fBreak" type="number" min="0" step="5" placeholder="0"></label>
           <label>Repas<select id="fMeal"><option value="">Aucun</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
           <label>Garde<select id="fGarde"><option value="">Aucune</option><option value="AS">AS</option><option value="GPJ">GPJ/N</option></select></label>
         </div>
+        <p class="muted smalltext auto-pay-info">Fin vide = journée en cours : le temps effectué s’affiche (par quart d’heure) et un rappel est envoyé à l’heure définie dans ⚙ Réglages.</p>
         <p class="muted smalltext auto-pay-info">Dim/Fer et Majoration HJF sont calculés automatiquement selon le jour travaillé et les horaires saisis.</p>
         <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
       </div>
@@ -109,7 +116,10 @@
   <div class="eyebrow">PLANNING MENSUEL</div><h2>Planning</h2>
   <div class="card">
     <h3>Photographier mon planning</h3>
-    <label>Prendre ou choisir une photo<input id="planningPhotoInput" type="file" accept="image/*" capture="environment"></label>
+    <div class="button-row photo-buttons">
+      <label class="file-button">Prendre une photo<input id="planningPhotoCamera" type="file" accept="image/*" capture="environment"></label>
+      <label class="file-button">Choisir dans la galerie<input id="planningPhotoInput" type="file" accept="image/*"></label>
+    </div>
     <p class="muted smalltext">La photo est enregistrée sur cet appareil pour pouvoir la consulter plus tard, même hors ligne. Cette version permet la consultation de l’image ; la reconnaissance automatique des cases sera ajoutée séparément.</p>
     <div id="planningPhotoView" class="photo-preview hidden"></div>
     <div class="button-row"><button id="planningPhotoDelete" class="danger hidden" type="button">Supprimer la photo</button></div>
@@ -128,9 +138,11 @@
   <section id="settings" class="panel">
     <div class="eyebrow">PARAMÈTRES REPRIS DU CLASSEUR</div><h2>Réglages de paie</h2>
     <div class="card">
-      <h3>Base et éléments variables</h3>
+      <details class="fold" data-key="base" open><summary>Base et éléments variables</summary>
       <div class="formgrid">
         <label>Salaire de base (€)<input id="sBase" type="number" step="0.01"></label>
+        <label>Majoration de tâche (€)<input id="sTaskBonus" type="number" step="0.0001"></label>
+        <div class="task-formula"><span id="taskFormula"></span><button id="taskBonusApply" class="secondary" type="button">Appliquer la formule</button></div>
         <label>Taux horaire (€)<input id="sRate" type="number" step="0.0001"></label>
         <label>Ancienneté (%)<input id="sSeniority" type="number" step="0.01"></label>
         <label>HS 25 % — taux horaire (€)<input id="sOt25" type="number" step="0.0001"></label>
@@ -145,8 +157,8 @@
         <label>Dépassement 12 h (€)<input id="sDep12" type="number" step="0.01"></label>
         <label>Congé pris — déduction par jour (€)<input id="sCpDed" type="number" step="0.01"></label>
         <label>Congé payé — indemnité par jour (€)<input id="sCpPay" type="number" step="0.01"></label>
-      </div>
-      <h3 class="spaced">Seuils hebdomadaires</h3>
+      </div></details>
+      <details class="fold" data-key="seuils" open><summary>Seuils hebdomadaires</summary>
       <div class="formgrid">
         <label>Seuil heures supplémentaires (h)<input id="sThreshold" type="number" step="0.25"></label>
         <label>Seuil de passage à 150 % (h)<input id="sThreshold150" type="number" step="0.25"></label>
@@ -154,8 +166,8 @@
         <label>Réduction par CP J (h)<input id="sCpReduction" type="number" step="0.1"></label>
         <label>Heures ajoutées par semaine complète de congé<input id="sLeaveHours" type="number" step="0.25"></label>
         <label>Jours CP par semaine complète<input id="sLeaveDays" type="number" step="0.5"></label>
-      </div>
-      <h3 class="spaced">Cotisations et contributions</h3>
+      </div></details>
+      <details class="fold" data-key="cotisations" open><summary>Cotisations et contributions</summary>
       <div class="formgrid">
         <label>Incapacité / invalidité (%)<input id="sDisability" type="number" step="0.001"></label>
         <label>Complément santé fixe (€)<input id="sHealth" type="number" step="0.01"></label>
@@ -166,7 +178,14 @@
         <label>CSG déductible (%)<input id="sCsg1" type="number" step="0.001"></label>
         <label>CSG non déductible (%)<input id="sCsg2" type="number" step="0.001"></label>
         <label>Exonération sociale sur HS (%)<input id="sHsExempt" type="number" step="0.001"></label>
+      </div></details>
+      <details class="fold" data-key="rappel" open><summary>Rappel de fin de journée</summary>
+      <div class="formgrid">
+        <label>Heure de la notification<input id="sNotifTime" type="time"></label>
+        <div class="task-formula"><span id="notifStatus"></span><button id="notifPermission" class="secondary" type="button">Autoriser les notifications</button></div>
       </div>
+      <p class="muted smalltext">Utilisée quand tu enregistres une journée avec un début mais sans heure de fin. Laisse vide pour ne pas être notifié. La notification part si l’application est ouverte ou active en arrière-plan ; sinon elle s’affiche à la réouverture.</p>
+      </details>
       <div class="button-row right"><button id="resetSettings" class="secondary">Valeurs du classeur</button><button id="saveSettings" class="primary">Enregistrer</button></div>
     </div>
     <div class="card">
