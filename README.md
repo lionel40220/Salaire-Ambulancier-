@@ -64,3 +64,10 @@ Les champs Début et Fin sont désormais deux éléments directs de la grille pr
 - Net estimé sous chaque semaine ISO.
 - Calculatrice de paie par jour (hors samedis/dimanches à venir).
 Cache PWA : `v49`.
+
+## Version 50
+- Bandeau « journée en cours » supprimé : les heures effectuées (pause déduite, par quart d'heure), le repas PLT/Ext et la garde AS/GPJ-N s'affichent dans la case du calendrier.
+- Rappel de fin de journée : état détaillé, bouton « Tester la notification ».
+- Réglages : Base / Taux horaire et Ancienneté / Majoration de tâche sur la même ligne ; formule retirée.
+- Saisie des heures : « 9 » devient « 09:00 » en quittant le champ.
+Cache PWA : `v50`.

@@ -49,12 +49,6 @@
     </label>
     <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
   </div>
-  <div id="liveDay" class="card live-day hidden" aria-live="polite">
-    <div class="live-head"><span class="live-dot" aria-hidden="true"></span><b id="liveTitle">Journée en cours</b></div>
-    <div class="live-hours" id="liveHours">0 h</div>
-    <p id="liveInfo" class="muted smalltext"></p>
-    <button id="liveFinish" class="secondary full" type="button">Saisir l’heure de fin</button>
-  </div>
   <div class="calendar-grid" id="calendarGrid"></div>
   <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span><span>● Jour férié</span></div>
   <div class="cycle-choice">
@@ -99,7 +93,7 @@
           <label>Repas<select id="fMeal"><option value="">Aucun</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
           <label>Garde<select id="fGarde"><option value="">Aucune</option><option value="AS">AS</option><option value="GPJ">GPJ/N</option></select></label>
         </div>
-        <p class="muted smalltext auto-pay-info">Fin vide = journée en cours : le temps effectué s’affiche (par quart d’heure) et un rappel est envoyé à l’heure définie dans ⚙ Réglages.</p>
+        <p class="muted smalltext auto-pay-info">Fin vide = journée en cours : les heures effectuées (pause déduite) s’affichent dans le calendrier, par quart d’heure, et un rappel est envoyé à l’heure définie dans ⚙ Réglages.</p>
         <p class="muted smalltext auto-pay-info">Dim/Fer et Majoration HJF sont calculés automatiquement selon le jour travaillé et les horaires saisis.</p>
         <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
       </div>
@@ -140,11 +134,12 @@
     <div class="card">
       <details class="fold" data-key="base" open><summary>Base et éléments variables</summary>
       <div class="formgrid">
-        <label>Salaire de base (€)<input id="sBase" type="number" step="0.01"></label>
-        <label>Majoration de tâche (€)<input id="sTaskBonus" type="number" step="0.0001"></label>
-        <div class="task-formula"><span id="taskFormula"></span><button id="taskBonusApply" class="secondary" type="button">Appliquer la formule</button></div>
-        <label>Taux horaire (€)<input id="sRate" type="number" step="0.0001"></label>
-        <label>Ancienneté (%)<input id="sSeniority" type="number" step="0.01"></label>
+        <div class="formgrid pair-grid">
+          <label>Salaire de base (€)<input id="sBase" type="number" step="0.01"></label>
+          <label>Taux horaire (€)<input id="sRate" type="number" step="0.0001"></label>
+          <label>Ancienneté (%)<input id="sSeniority" type="number" step="0.01"></label>
+          <label>Majoration de tâche (€)<input id="sTaskBonus" type="number" step="0.0001"></label>
+        </div>
         <label>HS 25 % — taux horaire (€)<input id="sOt25" type="number" step="0.0001"></label>
         <label>HS 50 % — taux horaire (€)<input id="sOt50" type="number" step="0.0001"></label>
         <label>HS non majorées — taux (€)<input id="sNonMaj" type="number" step="0.01"></label>
@@ -182,7 +177,8 @@
       <details class="fold" data-key="rappel" open><summary>Rappel de fin de journée</summary>
       <div class="formgrid">
         <label>Heure de la notification<input id="sNotifTime" type="time"></label>
-        <div class="task-formula"><span id="notifStatus"></span><button id="notifPermission" class="secondary" type="button">Autoriser les notifications</button></div>
+        <p id="notifStatus" class="muted smalltext" style="grid-column:1/-1"></p>
+        <div class="button-row" style="grid-column:1/-1"><button id="notifPermission" class="secondary" type="button">Autoriser les notifications</button><button id="notifTest" class="secondary" type="button">Tester la notification</button></div>
       </div>
       <p class="muted smalltext">Utilisée quand tu enregistres une journée avec un début mais sans heure de fin. Laisse vide pour ne pas être notifié. La notification part si l’application est ouverte ou active en arrière-plan ; sinon elle s’affiche à la réouverture.</p>
       </details>

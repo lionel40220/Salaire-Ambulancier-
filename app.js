@@ -54,7 +54,7 @@ function switchTab(id){document.querySelectorAll(".panel").forEach(p=>p.classLis
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
 function dayStatus(d){return ({work:"Travail",leave:"Congé payé",sick:"Arrêt",rest:"Repos"})[d.status||"work"]||"Travail"}
 function parseClock(v){let s=String(v||"").replace(/\D/g,"");if(!s)return "";if(s.length<=2)s=s.padStart(2,"0")+"00";else if(s.length===3)s="0"+s;else s=s.slice(-4);const h=Number(s.slice(0,2)),m=Number(s.slice(2));return h<=23&&m<=59?`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`:""}
-function bindClock(id){const el=$(id);if(!el)return;el.type="text";el.inputMode="numeric";el.placeholder=id==="fStart"?"Ex. 730":"Ex. 1930";el.maxLength=5;if(el.dataset.clockBound)return;el.dataset.clockBound="1";el.addEventListener("input",()=>{el.value=el.value.replace(/\D/g,"").slice(0,4)})}
+function bindClock(id){const el=$(id);if(!el)return;el.type="text";el.inputMode="numeric";el.placeholder=id==="fStart"?"Ex. 730":"Ex. 1930 (vide = en cours)";el.maxLength=5;if(el.dataset.clockBound)return;el.dataset.clockBound="1";el.addEventListener("input",()=>{el.value=el.value.replace(/\D/g,"").slice(0,4)});el.addEventListener("blur",()=>{const v=parseClock(el.value);if(v)el.value=v})}
 function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;return new Date(y,month-1,day)}
 function holidays(y){const fixed=[[1,1,"Jour de l’An"],[5,1,"Fête du Travail"],[5,8,"Victoire 1945"],[7,14,"Fête nationale"],[8,15,"Assomption"],[11,1,"Toussaint"],[11,11,"Armistice"],[12,25,"Noël"]];const out={};fixed.forEach(([m,d,n])=>out[`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`]=n);const e=easterSunday(y);[[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]].forEach(([offset,n])=>{const x=new Date(e);x.setDate(x.getDate()+offset);out[isoLocal(x)]=n});return out}
 function holidayFor(date){return holidays(Number(date.slice(0,4)))[date]||""}
@@ -101,16 +101,16 @@ function renderCalendar(){
      const entry=data.days.find(x=>x.date===date),abs=absenceFor(date),status=entry?(entry.status||"work"):abs?(abs.type==="Congés payés"?"leave":"sick"):"none";
      const hol=holidayFor(date),worked=!!entry&&(entry.status||"work")==="work",meal=entry?.meal||(entry?.plt>0?"PLT":entry?.pext>0?"Ext":"");
      const absenceHours=!entry&&abs?absenceHoursFor(date,abs):0;
-     const details=entry?`${formatHours(dayHours(entry))}${isOpenDay(entry)?" · en cours":""}`:abs?(absenceHours?`${formatHours(absenceHours)} · ${abs.type}`:abs.type==="Arrêt maladie"&&new Date(date+"T12:00:00").getDay()!==0?`Carence · ${abs.type}`:abs.type):"";
-     const bits=[details,meal,hol?`${hol}${worked?" · travaillé":" · non travaillé"}`:""];
-     html+=`<div class="cal-cell ${status} ${inMonth?"":"outside-month"} ${date===today()?"today":""} ${hol?"holiday":""} ${date.endsWith("-05-01")?"mayday":""}" data-date="${date}" role="group" aria-label="${date}"><button type="button" class="cal-open" data-date="${date}" aria-label="Ouvrir la journée du ${day}"><b>${day}</b><small>${esc(bits.filter(Boolean).join(" · "))}</small></button>${entry?`<button type="button" class="cal-delete" data-delete="${esc(entry.id)}" aria-label="Supprimer la journée du ${day}">×</button>`:abs?`<button type="button" class="cal-delete" data-absence-delete="${esc(abs.id)}" aria-label="Supprimer l’absence du ${day}">×</button>`:""}</div>`;
+     const openEntry=!!entry&&isOpenDay(entry),details=entry?(openEntry&&openDayElapsedMin(entry)===null?"fin à saisir":formatHours(dayHours(entry))):abs?(absenceHours?`${formatHours(absenceHours)} · ${abs.type}`:abs.type==="Arrêt maladie"&&new Date(date+"T12:00:00").getDay()!==0?`Carence · ${abs.type}`:abs.type):"";
+     const gardeLabel=entry?(entry.as>0?"AS":entry.gpj>0?"GPJ/N":""):"",bits=[details,meal,gardeLabel,hol?`${hol}${worked?" · travaillé":" · non travaillé"}`:""];
+     html+=`<div class="cal-cell ${status} ${openEntry?"live":""} ${inMonth?"":"outside-month"} ${date===today()?"today":""} ${hol?"holiday":""} ${date.endsWith("-05-01")?"mayday":""}" data-date="${date}" role="group" aria-label="${date}"><button type="button" class="cal-open" data-date="${date}" aria-label="Ouvrir la journée du ${day}"><b>${day}</b><small>${esc(bits.filter(Boolean).join(" · "))}</small></button>${entry?`<button type="button" class="cal-delete" data-delete="${esc(entry.id)}" aria-label="Supprimer la journée du ${day}">×</button>`:abs?`<button type="button" class="cal-delete" data-absence-delete="${esc(abs.id)}" aria-label="Supprimer l’absence du ${day}">×</button>`:""}</div>`;
    }
  }
  $("calendarGrid").innerHTML=html;
  $("calendarGrid").classList.toggle("five-weeks",weekCount===5);
  $("calendarGrid").classList.toggle("six-weeks",weekCount===6);
 }
-function render(){const c=activeCycle(),r=compute(c);const baseHours=Math.max(0,r.totalHours-r.ot25Hours-r.ot50Hours);const outputs={homeBaseHours:baseHours.toFixed(2)+" h",homeGross:money(r.gross),homeHours:r.totalHours.toFixed(2)+" h",homeOt25:r.ot25Hours.toFixed(2)+" h",homeOt50:r.ot50Hours.toFixed(2)+" h",homeCount:c?`${c.name} · ${c.start} → ${c.end}`:"Aucun cycle sélectionné",simDeductions:"− "+money(r.totalDeductions),simReimburse:"+ "+money(r.reimbursement),simNet:money(r.net)};Object.entries(outputs).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=value});renderCalendar();renderCycles();renderLive();scheduleNotif();const slip=data.slip||{};if($("slipNet")&&document.activeElement!==$("slipNet"))$("slipNet").value=slip.net??"";if($("slipGross")&&document.activeElement!==$("slipGross"))$("slipGross").value=slip.gross??"";if($("slipDeductions")&&document.activeElement!==$("slipDeductions"))$("slipDeductions").value=slip.deductions??""}
+function render(){const c=activeCycle(),r=compute(c);const baseHours=Math.max(0,r.totalHours-r.ot25Hours-r.ot50Hours);const outputs={homeBaseHours:baseHours.toFixed(2)+" h",homeGross:money(r.gross),homeHours:r.totalHours.toFixed(2)+" h",homeOt25:r.ot25Hours.toFixed(2)+" h",homeOt50:r.ot50Hours.toFixed(2)+" h",homeCount:c?`${c.name} · ${c.start} → ${c.end}`:"Aucun cycle sélectionné",simDeductions:"− "+money(r.totalDeductions),simReimburse:"+ "+money(r.reimbursement),simNet:money(r.net)};Object.entries(outputs).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=value});renderCalendar();renderCycles();scheduleNotif();updateNotifStatus();const slip=data.slip||{};if($("slipNet")&&document.activeElement!==$("slipNet"))$("slipNet").value=slip.net??"";if($("slipGross")&&document.activeElement!==$("slipGross"))$("slipGross").value=slip.gross??"";if($("slipDeductions")&&document.activeElement!==$("slipDeductions"))$("slipDeductions").value=slip.deductions??""}
 function openEditor(d,date){
  const abs=!d?absenceFor(date):null;editingId=d?.id||null;editingAbsenceId=abs?.id||null;
  const status=d?.status|| (abs?({"Congés payés":"leave","Arrêt maladie":"sick","Arrêt de travail":"stop"}[abs.type]||"work"):"work");
@@ -163,42 +163,48 @@ $("cycleStart").addEventListener("change",setCycleEndFromStart);$("cycleWeeks").
 $("saveCycle").onclick=()=>{const start=$("cycleStart").value,end=$("cycleEnd").value,name=$("cycleName").value.trim()||`Cycle ${data.cycles.length+1}`;if(!start||!end||end<start){alert("Vérifie les dates de début et de fin du cycle.");return}const c={id:editingCycleId||String(Date.now()),name,start,end};if(editingCycleId)data.cycles=data.cycles.map(x=>x.id===editingCycleId?c:x);else data.cycles.push(c);data.cycles.sort((a,b)=>a.start.localeCompare(b.start));data.activeCycleId=c.id;clearCycleForm();persist()};
 $("activeCycle")?.addEventListener("change",e=>{data.activeCycleId=e.target.value;persist()});$("cyclesList")?.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=data.cycles.find(x=>x.id===(b.dataset.cycleSelect||b.dataset.cycleEdit||b.dataset.cycleDelete));if(!c)return;if(b.dataset.cycleSelect){data.activeCycleId=c.id;persist()}else if(b.dataset.cycleEdit){editingCycleId=c.id;$("cycleName").value=c.name;$("cycleStart").value=c.start;$("cycleEnd").value=c.end;$("cycleWeeks").value=(Math.round((new Date(c.end+"T12:00:00")-new Date(c.start+"T12:00:00"))/86400000)+1)<=28?"4":"5";$("cycleName").focus()}else if(b.dataset.cycleDelete&&confirm("Supprimer ce cycle ? Les journées ne seront pas supprimées.")){data.cycles=data.cycles.filter(x=>x.id!==c.id);if(data.activeCycleId===c.id)data.activeCycleId=data.cycles[0]?.id||null;persist()}});
 function shiftMonth(delta){const d=new Date($("homeMonth").value+"-01T12:00:00");d.setMonth(d.getMonth()+delta);$("homeMonth").value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;render()}$("prevMonth").onclick=()=>shiftMonth(-1);$("nextMonth").onclick=()=>shiftMonth(1);
-const settingMap={sBase:"base",sTaskBonus:"taskBonus",sRate:"rate",sSeniority:"seniority",sOt25:"ot25",sOt50:"ot50",sNonMaj:"nonMaj",sPlt:"plt",sPext:"pext",sAs:"as",sGpj:"gpj",sDimfer:"dimfer",sMajHjf:"majHjf",sDep12:"dep12",sCpDed:"cpDed",sCpPay:"cpPay",sThreshold:"threshold",sThreshold150:"threshold150",sJfReduction:"jfReduction",sCpReduction:"cpReduction",sLeaveHours:"leaveHours",sLeaveDays:"leaveDays",sDisability:"disability",sHealth:"health",sRet1:"ret1",sRet2:"ret2",sRet3:"ret3",sDialogue:"dialogue",sCsg1:"csg1",sCsg2:"csg2",sHsExempt:"hsExempt"};function fmtNum(n,max=2){return (Number(n)||0).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:max})}
-function updateTaskFormula(){const b=val("sBase");$("taskFormula").textContent=`Salaire de base × 0,02 = ${fmtNum(b)} × 0,02 = ${fmtNum(b*0.02,4)} €`}
-function loadSettings(){Object.entries(settingMap).forEach(([id,k])=>{if($(id))$(id).value=data.settings[k]});if($("sNotifTime"))$("sNotifTime").value=data.notifTime||"";updateTaskFormula();updateNotifStatus()}
+const settingMap={sBase:"base",sTaskBonus:"taskBonus",sRate:"rate",sSeniority:"seniority",sOt25:"ot25",sOt50:"ot50",sNonMaj:"nonMaj",sPlt:"plt",sPext:"pext",sAs:"as",sGpj:"gpj",sDimfer:"dimfer",sMajHjf:"majHjf",sDep12:"dep12",sCpDed:"cpDed",sCpPay:"cpPay",sThreshold:"threshold",sThreshold150:"threshold150",sJfReduction:"jfReduction",sCpReduction:"cpReduction",sLeaveHours:"leaveHours",sLeaveDays:"leaveDays",sDisability:"disability",sHealth:"health",sRet1:"ret1",sRet2:"ret2",sRet3:"ret3",sDialogue:"dialogue",sCsg1:"csg1",sCsg2:"csg2",sHsExempt:"hsExempt"};function loadSettings(){Object.entries(settingMap).forEach(([id,k])=>{if($(id))$(id).value=data.settings[k]});if($("sNotifTime"))$("sNotifTime").value=data.notifTime||"";updateNotifStatus()}
 $("saveSettings").onclick=()=>{Object.entries(settingMap).forEach(([id,k])=>data.settings[k]=val(id));data.notifTime=$("sNotifTime").value||"";data.notifiedDate=null;if(data.notifTime)askNotifPermission();persist();alert("Paramètres enregistrés.")};$("resetSettings").onclick=()=>{if(confirm("Remettre les paramètres de SALAIRE - REF ?")){data.settings={...Core.DEFAULTS};loadSettings();persist()}};
-$("sBase").addEventListener("input",updateTaskFormula);
-$("taskBonusApply").onclick=()=>{$("sTaskBonus").value=+(val("sBase")*0.02).toFixed(4)};
 // Sections repliables des réglages (état mémorisé).
 document.querySelectorAll("#settings details[data-key]").forEach(det=>{const k="salaryFold:"+det.dataset.key;if(localStorage.getItem(k)==="closed")det.open=false;det.addEventListener("toggle",()=>localStorage.setItem(k,det.open?"open":"closed"))});
-// Journée en cours : affichage et rappel de fin de journée.
-function renderLive(){
-  const el=$("liveDay");if(!el)return;
-  const open=data.days.filter(isOpenDay).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  if(!open){el.classList.add("hidden");return}
-  const live=openDayElapsedMin(open)!==null;el.classList.remove("hidden");
-  $("liveTitle").textContent=live?"Journée en cours":"Heure de fin manquante";
-  $("liveHours").textContent=live?formatHours(liveHours(open)):"—";
-  $("liveInfo").textContent=live?`Début ${open.start}${Number(open.break)?` · pause ${open.break} min déduite`:""} · mis à jour toutes les 15 min`:`Journée du ${new Date(open.date+"T12:00:00").toLocaleDateString("fr-FR")} commencée à ${open.start} : saisis l’heure de fin.`;
-  el.dataset.id=open.id;
-}
-$("liveFinish").onclick=()=>{const d=data.days.find(x=>x.id===$("liveDay").dataset.id);if(d)openEditor(d,d.date)};
+// Rappel de fin de journée (⚙ Réglages)
 function notifSupported(){return "Notification" in window&&"serviceWorker" in navigator}
-function updateNotifStatus(){const el=$("notifStatus");if(!el)return;el.textContent=!notifSupported()?"Notifications non prises en charge par ce navigateur.":Notification.permission==="granted"?"Notifications autorisées.":Notification.permission==="denied"?"Notifications bloquées : réactive-les dans les réglages du navigateur pour ce site.":"Autorisation pas encore accordée."}
+function openDayToday(){return data.days.find(x=>isOpenDay(x)&&x.date===today())}
+function updateNotifStatus(){
+  const el=$("notifStatus");if(!el)return;const lines=[],d=openDayToday();
+  if(!notifSupported())lines.push("Notifications non prises en charge par ce navigateur.");
+  else if(Notification.permission==="granted")lines.push("Notifications autorisées.");
+  else if(Notification.permission==="denied")lines.push("Notifications bloquées : réactive-les dans les réglages du navigateur pour ce site.");
+  else lines.push("Autorisation pas encore accordée : appuie sur « Autoriser les notifications ».");
+  if(d)lines.push(`Journée en cours : ${formatHours(liveHours(d))} effectuées depuis ${d.start}${Number(d.break)?` (pause ${d.break} min déduite)`:""}.`);
+  if(!data.notifTime)lines.push("Aucune heure de rappel définie.");
+  else if(d)lines.push(data.notifiedDate===today()?"Rappel déjà envoyé aujourd’hui.":d.start>data.notifTime?"Début après l’heure du rappel : pas de rappel aujourd’hui.":`Rappel prévu à ${data.notifTime}.`);
+  else lines.push(`Rappel à ${data.notifTime} dès qu’une journée est en cours (début saisi, fin vide).`);
+  el.innerHTML=lines.map(esc).join("<br>");
+}
 function askNotifPermission(){if(!notifSupported()||Notification.permission!=="default"){updateNotifStatus();return}Notification.requestPermission().then(()=>{updateNotifStatus();scheduleNotif()}).catch(()=>{})}
 $("notifPermission").onclick=askNotifPermission;
+async function showReminder(title,body,tag){
+  const opts={body,icon:"./icon-192.png",badge:"./icon-192.png",tag,renotify:true};
+  try{const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(no,3000))]);await reg.showNotification(title,opts);return true}catch{}
+  try{new Notification(title,opts);return true}catch{return false}
+}
+$("notifTest").onclick=async()=>{
+  if(!notifSupported()){updateNotifStatus();return}
+  if(Notification.permission==="default")await Notification.requestPermission();
+  updateNotifStatus();if(Notification.permission!=="granted")return;
+  if(!await showReminder("Test de notification","Les rappels de fin de journée s’afficheront ainsi.","salaire-test"))alert("La notification n’a pas pu s’afficher sur cet appareil.");
+};
 let notifTimer=null;
 async function fireNotif(){
-  const d=data.days.find(x=>isOpenDay(x)&&x.date===today());
+  const d=openDayToday();
   if(!d||!notifSupported()||Notification.permission!=="granted"||data.notifiedDate===today())return;
-  data.notifiedDate=today();
-  try{localStorage.setItem(STORAGE,JSON.stringify(data))}catch{}
-  const reg=await navigator.serviceWorker.getRegistration();
-  if(reg)reg.showNotification("Journée en cours",{body:`${formatHours(liveHours(d))} effectuées depuis ${d.start}. Pense à saisir ton heure de fin.`,icon:"./icon-192.png",badge:"./icon-192.png",tag:"salaire-fin-journee"});
+  const ok=await showReminder("Fin de journée",`${formatHours(liveHours(d))} effectuées depuis ${d.start}. Pense à saisir ton heure de fin.`,"salaire-fin-journee");
+  if(ok){data.notifiedDate=today();try{localStorage.setItem(STORAGE,JSON.stringify(data))}catch{}updateNotifStatus()}
 }
 function scheduleNotif(){
   clearTimeout(notifTimer);
-  const d=data.days.find(x=>isOpenDay(x)&&x.date===today());
+  const d=openDayToday();
   if(!d||!data.notifTime||data.notifiedDate===today()||d.start>data.notifTime)return;
   const [h,m]=data.notifTime.split(":").map(Number),t=new Date();t.setHours(h,m,0,0);
   const delay=t-Date.now();
