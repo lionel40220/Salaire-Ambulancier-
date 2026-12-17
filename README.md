@@ -71,3 +71,9 @@ Cache PWA : `v49`.
 - Réglages : Base / Taux horaire et Ancienneté / Majoration de tâche sur la même ligne ; formule retirée.
 - Saisie des heures : « 9 » devient « 09:00 » en quittant le champ.
 Cache PWA : `v50`.
+
+## Version 51
+- Les « : » des heures restent affichés à la réouverture d'une journée.
+- Notification : enregistrement du service worker garanti, message d'erreur explicite au test.
+- Textes d'aide retirés (éditeur de journée) ; carte « Calculs & limites du classeur » retirée des réglages.
+Cache PWA : `v51`.

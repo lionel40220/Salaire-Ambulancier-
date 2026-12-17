@@ -86,15 +86,13 @@
         </div>
       </div>
       <label id="dayStartField" class="hidden">Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label>
-      <label id="dayEndField" class="hidden">Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930 (ou vide)"></label>
+      <label id="dayEndField" class="hidden">Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label>
       <div id="dayWorkFields" class="formgrid">
         <div class="work-options-row">
           <label>Pause (min)<input id="fBreak" type="number" min="0" step="5" placeholder="0"></label>
           <label>Repas<select id="fMeal"><option value="">Aucun</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
           <label>Garde<select id="fGarde"><option value="">Aucune</option><option value="AS">AS</option><option value="GPJ">GPJ/N</option></select></label>
         </div>
-        <p class="muted smalltext auto-pay-info">Fin vide = journée en cours : les heures effectuées (pause déduite) s’affichent dans le calendrier, par quart d’heure, et un rappel est envoyé à l’heure définie dans ⚙ Réglages.</p>
-        <p class="muted smalltext auto-pay-info">Dim/Fer et Majoration HJF sont calculés automatiquement selon le jour travaillé et les horaires saisis.</p>
         <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
       </div>
     </div>
@@ -179,6 +177,7 @@
         <label>Heure de la notification<input id="sNotifTime" type="time"></label>
         <p id="notifStatus" class="muted smalltext" style="grid-column:1/-1"></p>
         <div class="button-row" style="grid-column:1/-1"><button id="notifPermission" class="secondary" type="button">Autoriser les notifications</button><button id="notifTest" class="secondary" type="button">Tester la notification</button></div>
+        <p id="notifResult" class="muted smalltext" style="grid-column:1/-1"></p>
       </div>
       <p class="muted smalltext">Utilisée quand tu enregistres une journée avec un début mais sans heure de fin. Laisse vide pour ne pas être notifié. La notification part si l’application est ouverte ou active en arrière-plan ; sinon elle s’affiche à la réouverture.</p>
       </details>
@@ -196,20 +195,6 @@
         <label class="file-button">Importer JSON<input id="importJson" type="file" accept=".json,application/json"></label>
       </div>
       <button id="clearAll" class="danger">Effacer toutes les données</button>
-    </div>
-    <div class="card">
-      <h3>Calculs & limites du classeur</h3>
-      <ul class="limits">
-        <li>La feuille <b>SALAIRE - REF</b> fixe le brut à partir du salaire de base, des congés, des heures supplémentaires, de l'ancienneté et des primes.</li>
-        <li>Les heures supplémentaires sont calculées par semaine : 35 h à 43 h à 125 %, puis au-delà de 43 h à 150 %.</li>
-        <li>La ligne « HS non majorées » utilise un seuil réduit par JF et CP J. Les formules CP J des cellules T20:X20 semblent décalées (elles se référencent entre semaines) ; l'application utilise la valeur 5,8 h indiquée en Z19 comme paramètre modifiable.</li>
-        <li>Les congés payés saisis par dates ajoutent 5 h 50 min par jour du lundi au samedi (35 h pour six jours) et comptent 6 jours CP par semaine complète. Les montants de déduction (70 €) et d'indemnité (75,75 €) par jour sont repris des cellules Z21 et Z22.</li>
-        <li>L'ancienneté est calculée à 2 % de la base + montants HS 25 %, HS 50 % et HS non majorées, comme dans la formule de la feuille de référence.</li>
-        <li>L'exonération sociale de 11,31 % est appliquée aux seuls montants HS 25 % et HS 50 %, comme le formule C25 (qui référence C5+C6).</li>
-        <li>Les cotisations sont simplifiées selon les taux de la feuille : elles sont appliquées au brut sans reproduire les éventuels plafonds et assiettes distinctes d'un bulletin réel.</li>
-        <li>La valeur « Net » est donc une estimation de contrôle, jamais un montant officiel garanti.</li>
-      </ul>
-      <p class="source-note">Classeur source analysé : <b>SALAIRE Ambulancier.xlsx</b> · feuille de référence : <b>SALAIRE - REF</b>.</p>
     </div>
   </section>
 

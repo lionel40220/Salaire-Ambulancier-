@@ -54,7 +54,7 @@ function switchTab(id){document.querySelectorAll(".panel").forEach(p=>p.classLis
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
 function dayStatus(d){return ({work:"Travail",leave:"Congé payé",sick:"Arrêt",rest:"Repos"})[d.status||"work"]||"Travail"}
 function parseClock(v){let s=String(v||"").replace(/\D/g,"");if(!s)return "";if(s.length<=2)s=s.padStart(2,"0")+"00";else if(s.length===3)s="0"+s;else s=s.slice(-4);const h=Number(s.slice(0,2)),m=Number(s.slice(2));return h<=23&&m<=59?`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`:""}
-function bindClock(id){const el=$(id);if(!el)return;el.type="text";el.inputMode="numeric";el.placeholder=id==="fStart"?"Ex. 730":"Ex. 1930 (vide = en cours)";el.maxLength=5;if(el.dataset.clockBound)return;el.dataset.clockBound="1";el.addEventListener("input",()=>{el.value=el.value.replace(/\D/g,"").slice(0,4)});el.addEventListener("blur",()=>{const v=parseClock(el.value);if(v)el.value=v})}
+function bindClock(id){const el=$(id);if(!el)return;el.type="text";el.inputMode="numeric";el.placeholder=id==="fStart"?"Ex. 730":"Ex. 1930";el.maxLength=5;if(el.dataset.clockBound)return;el.dataset.clockBound="1";el.addEventListener("input",()=>{el.value=el.value.replace(/\D/g,"").slice(0,4)});el.addEventListener("blur",()=>{const v=parseClock(el.value);if(v)el.value=v})}
 function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;return new Date(y,month-1,day)}
 function holidays(y){const fixed=[[1,1,"Jour de l’An"],[5,1,"Fête du Travail"],[5,8,"Victoire 1945"],[7,14,"Fête nationale"],[8,15,"Assomption"],[11,1,"Toussaint"],[11,11,"Armistice"],[12,25,"Noël"]];const out={};fixed.forEach(([m,d,n])=>out[`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`]=n);const e=easterSunday(y);[[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]].forEach(([offset,n])=>{const x=new Date(e);x.setDate(x.getDate()+offset);out[isoLocal(x)]=n});return out}
 function holidayFor(date){return holidays(Number(date.slice(0,4)))[date]||""}
@@ -118,7 +118,7 @@ function openEditor(d,date){
  const fields={Date:"date",Start:"start",End:"end",Break:"break",Meal:"meal",Note:"note"};
  const defaults={date:abs?.start||date||today(),start:"",end:"",break:"",meal:"",note:""};
  Object.entries(fields).forEach(([suffix,key])=>$("f"+suffix).value=d?.[key]??defaults[key]);
- $("fStart").value=String($("fStart").value||"").replace(/\D/g,"");$("fEnd").value=String($("fEnd").value||"").replace(/\D/g,"");
+ $("fStart").value=parseClock($("fStart").value)||"";$("fEnd").value=parseClock($("fEnd").value)||"";
  $("fStatus").value=status;
  $("fGarde").value=Number(d?.as)>0?"AS":Number(d?.gpj)>0?"GPJ":"";
  if(d&&!d.meal)$("fMeal").value=Number(d.plt)>0?"PLT":Number(d.pext)>0?"Ext":"";
@@ -184,22 +184,34 @@ function updateNotifStatus(){
 }
 function askNotifPermission(){if(!notifSupported()||Notification.permission!=="default"){updateNotifStatus();return}Notification.requestPermission().then(()=>{updateNotifStatus();scheduleNotif()}).catch(()=>{})}
 $("notifPermission").onclick=askNotifPermission;
+async function swRegistration(){
+  let reg=await navigator.serviceWorker.getRegistration();
+  if(!reg)reg=await navigator.serviceWorker.register("./sw.js");
+  if(!reg.active)await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error("service worker non actif")),5000))]);
+  return navigator.serviceWorker.getRegistration()||reg;
+}
 async function showReminder(title,body,tag){
-  const opts={body,icon:"./icon-192.png",badge:"./icon-192.png",tag,renotify:true};
-  try{const reg=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(no,3000))]);await reg.showNotification(title,opts);return true}catch{}
-  try{new Notification(title,opts);return true}catch{return false}
+  const opts={body,icon:"./icon-192.png",tag};let err="";
+  try{const reg=await swRegistration();await reg.showNotification(title,opts);return {ok:true}}catch(e){err=String(e&&e.message||e)}
+  try{new Notification(title,opts);return {ok:true}}catch(e){return {ok:false,error:err||String(e&&e.message||e)}}
 }
 $("notifTest").onclick=async()=>{
-  if(!notifSupported()){updateNotifStatus();return}
+  const out=$("notifResult");out.textContent="";
+  if(!("Notification" in window)){alert("Ce navigateur ne gère pas les notifications. Sur iPhone, installe l’application sur l’écran d’accueil (Partager → Sur l’écran d’accueil) puis ouvre-la depuis son icône.");return}
   if(Notification.permission==="default")await Notification.requestPermission();
-  updateNotifStatus();if(Notification.permission!=="granted")return;
-  if(!await showReminder("Test de notification","Les rappels de fin de journée s’afficheront ainsi.","salaire-test"))alert("La notification n’a pas pu s’afficher sur cet appareil.");
+  updateNotifStatus();
+  if(Notification.permission==="denied"){alert("Les notifications sont bloquées pour ce site. Autorise-les dans les réglages du navigateur (cadenas de l’adresse, ou Réglages de l’application), puis réessaie.");return}
+  if(Notification.permission!=="granted"){alert("Autorisation de notification non accordée.");return}
+  const r=await showReminder("Test de notification","Les rappels de fin de journée s’afficheront ainsi.","salaire-test");
+  const t=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  if(r.ok)out.textContent=`Notification envoyée à ${t}. Si rien ne s’affiche, vérifie que les notifications de l’appareil ne sont pas coupées (mode Ne pas déranger, réglages du navigateur).`;
+  else{out.textContent=`Échec de l’envoi : ${r.error||"erreur inconnue"}`;alert("La notification n’a pas pu s’afficher : "+(r.error||"erreur inconnue"))}
 };
 let notifTimer=null;
 async function fireNotif(){
   const d=openDayToday();
   if(!d||!notifSupported()||Notification.permission!=="granted"||data.notifiedDate===today())return;
-  const ok=await showReminder("Fin de journée",`${formatHours(liveHours(d))} effectuées depuis ${d.start}. Pense à saisir ton heure de fin.`,"salaire-fin-journee");
+  const ok=(await showReminder("Fin de journée",`${formatHours(liveHours(d))} effectuées depuis ${d.start}. Pense à saisir ton heure de fin.`,"salaire-fin-journee")).ok;
   if(ok){data.notifiedDate=today();try{localStorage.setItem(STORAGE,JSON.stringify(data))}catch{}updateNotifStatus()}
 }
 function scheduleNotif(){
