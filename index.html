@@ -1,175 +1,205 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101923"><meta name="description" content="Gestion locale du matériel des ambulances, contrôles, transferts et sauvegardes.">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css?v=34">
-  <title>Inventaire Ambulance</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="Suivi personnel et estimation de salaire ambulancier, utilisable hors ligne.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <title>SALAIRE Ambulancier</title>
 </head>
 <body>
-  <header class="topbar"><div><div class="eyebrow">GESTION DU MATÉRIEL</div><h1>Inventaire <span>Ambulance</span></h1></div><div class="topbar-actions"><button id="themeBtn" class="icon-btn" aria-label="Changer de thème" title="Changer de thème">◐</button><button id="settingsBtn" class="icon-btn" aria-label="Réglages" title="Réglages (catégories, sauvegarde)">⚙</button></div></header>
-  <main>
-    <nav class="tabs" aria-label="Navigation">
-      <button class="tab active" data-tab="inventory">Véhicule</button>
-      <button class="tab" data-tab="magasin">Magasin</button>
-      <button class="tab" data-tab="alerts">Alertes</button>
-      <button class="tab" data-tab="history">Historique</button>
-    </nav>
-    <section id="inventory" class="panel active">
-      <div class="section-head"><div><div class="eyebrow">PAR VÉHICULE ET COMPARTIMENT</div><h2>Matériel</h2></div><button class="primary" id="addItemBtn">＋ Ajouter</button></div>
-      <div class="mode-switch"><button type="button" class="seg active" id="modeAmb">🚑 Ambulance</button><button type="button" class="seg" id="modeVsl">🚕 VSL / Taxi</button></div>
-      <div id="vehBar" class="veh-bar"></div>
-      <div id="zoneBar" class="zone-bar"></div>
-      <div class="filters">
-        <label>Ambulance<select id="vehicleFilter"></select></label>
-        <label id="zoneRow">Zone<select id="zoneFilter"></select></label>
-        <label class="search-label">Recherche<input id="searchInput" type="search" placeholder="Nom du matériel…"></label>
+<header class="topbar">
+  <div><div class="eyebrow">SUIVI DE PAIE PERSONNEL</div><h1>SALAIRE <span>Ambulancier</span></h1></div>
+  <div class="topbar-actions"><button id="themeToggle" class="roundbtn" aria-label="Changer le thème" title="Changer le thème">◐</button><button id="calculatorToggle" class="roundbtn calculator-btn" aria-label="Ouvrir la calculatrice" title="Calculatrice"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="2.5" width="14" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="8" y="5.5" width="8" height="3.2" rx=".6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.2 12h1.2m5.2 0h1.2M8.2 15.5h1.2m5.2 0h1.2M8.2 19h1.2m5.2 0h1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><button id="settingsToggle" class="roundbtn gearbtn" aria-label="Ouvrir les réglages" title="Réglages">⚙</button></div>
+</header>
+<nav class="tabs" aria-label="Navigation principale">
+  <button class="tab active" data-tab="calendar">Calendrier</button>
+  <button class="tab" data-tab="cycles">Cycles</button>
+  <button class="tab" data-tab="planning">Planning</button>
+  <button class="tab" data-tab="routes">Carnet de route</button>
+</nav>
+<div id="calculatorOverlay" class="calculator-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="calculatorTitle">
+  <section class="calculator-card">
+    <div class="section-head"><h2 id="calculatorTitle">Calculatrice de paie</h2><button id="calculatorClose" class="textbtn" aria-label="Fermer la calculatrice">✕</button></div>
+    <p class="muted smalltext">Estimation du salaire à la fin du cycle sélectionné</p>
+    <div id="calcCyclePanel">
+      <p class="muted smalltext">Ajoute le nombre d’heures souhaité pour chaque semaine restant à effectuer. Le nombre de semaines restantes est détecté automatiquement selon la date du jour et la fin du cycle.</p>
+      <p class="calc-missing-weeks">Semaines restantes : <strong id="calcMissingWeeks">—</strong></p>
+      <label>Heures à ajouter par semaine restante<input id="calcExtraHours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="Ex. 35"></label>
+      <div class="calc-amount-buttons">
+        <button id="calcShowGross" class="secondary" type="button">Montant du brut</button>
+        <button id="calcShowNet" class="secondary" type="button">Montant du net</button>
       </div>
-            <div id="inventoryList"></div>
-    </section>
-    <section id="magasin" class="panel">
-      <div class="section-head"><div><div class="eyebrow">VUE GLOBALE DU PARC</div><h2>Magasin</h2></div><button class="primary" id="addMagBtn">＋ Ajouter</button></div>
-      <label class="magasin-search">Rechercher un matériel<input id="magasinSearch" type="search" placeholder="Nom du matériel…"></label>
-      <div id="magasinList"></div>
-    </section>
-    <section id="alerts" class="panel">
-      <div class="section-head"><div><div class="eyebrow">ÉTAT DU PARC</div><h2>Alertes</h2></div></div>
-      <div id="alertFilters"></div>
-      <div id="alertGroups"></div>
-    </section>
-    <section id="history" class="panel">
-      <div class="section-head"><div><div class="eyebrow">TRAÇABILITÉ DES MOUVEMENTS</div><h2>Historique</h2></div><button class="secondary" id="clearHistoryBtn">Effacer</button></div>
-      <div id="historyFilters"></div>
-      <div id="historyList"></div>
-      <p class="muted small">Les transferts (ambulances, VSL/Taxi, magasin) et les modifications de quantité ou de date sont historisés. Supprimer une entrée ne modifie pas les stocks déjà transférés.</p>
-    </section>
-  </main>
-  <dialog id="itemDialog">
-    <form method="dialog" id="itemForm" class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">FICHE MATÉRIEL</div><h2 id="dialogTitle">Modifier le matériel</h2></div><button type="button" class="icon-btn" id="closeItemBtn" aria-label="Fermer">×</button></div>
-      <input type="hidden" id="editId">
-      <label>Désignation<input id="itemName" required></label>
-      <div class="form-row"><label id="itemVehRow">Véhicule<select id="itemVeh"></select></label><label id="itemZoneRow">Zone<select id="itemZone"></select></label></div>
-      <input type="hidden" id="itemVehicle">
-      <div class="form-row" id="catLocRow"><label id="itemCatRow">Catégorie<select id="itemCategory"></select></label><label id="itemLocRow">Emplacement<input id="itemLocation" placeholder="Ex. : Tiroir 2"></label></div>
-      <div class="form-row"><label>Quantité ARS<input id="itemRequired" type="number" min="0" step="1" value="0"></label><label>Quantité réelle<input id="itemActual" type="number" min="0" step="1" value="0"></label></div>
-      <label>Date de péremption<input id="itemExpiry" type="date"></label>
-      <label class="checkline"><input id="itemNonOp" type="checkbox"> <strong>Signaler</strong></label>
-      <label id="itemDefectRow">Description du défaut<textarea id="itemDefect" rows="2" placeholder="Décrire le problème constaté"></textarea></label>
-      <details class="more" id="itemMore"><summary>Plus d’options</summary>
-        <div class="form-row"><label>Famille de variantes<select id="itemFamily"><option value="">Aucune</option></select></label><label>Variante<input id="itemVariant" list="variantList" placeholder="Ex. : XXL, Jaune, Size 6" disabled><datalist id="variantList"></datalist></label></div>
-      </details>
-      <input id="itemReported" type="hidden">
-      <div class="dialog-actions"><button type="button" class="danger-outline" id="deleteItemBtn">Supprimer</button><span></span><button type="button" class="secondary" id="cancelItemBtn">Annuler</button><button class="primary" id="saveItemBtn" value="save">Enregistrer</button></div>
-    </form>
-  </dialog>
-  <dialog id="settingsDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">RÉGLAGES · VERSION 19</div><h2>Catégories et sauvegarde</h2></div><button type="button" class="icon-btn" id="closeSettingsBtn" aria-label="Fermer">×</button></div>
-      <details class="form-card fold" id="verifyCard" open>
-        <summary><h3>Vérification des véhicules</h3></summary>
-        <label>Délai entre deux vérifications (jours)<input id="verifyDays" type="number" min="1" max="365" step="1"></label>
-        <div class="chip-row" id="verifyPresets"><button type="button" class="chip" data-vd="7">7 j</button><button type="button" class="chip" data-vd="15">15 j</button><button type="button" class="chip" data-vd="30">1 mois</button><button type="button" class="chip" data-vd="60">2 mois</button><button type="button" class="chip" data-vd="90">3 mois</button></div>
-        <div id="verifList"></div>
-      </details>
-      <details class="form-card fold">
-        <summary><h3>Catégories (ambulances et VSL / Taxi)</h3></summary><p class="muted">Créez, renommez ou supprimez vos catégories, puis choisissez avec les boutons si elles servent aux ambulances, aux VSL/Taxi ou aux deux. Supprimer ou retirer une catégorie déplace son matériel dans « Autres ».</p>
-        <div id="catView" class="chip-row"></div>
-        <div id="catList"></div>
-        <div class="cat-add"><input id="newCatInput" placeholder="Nouvelle catégorie"><button type="button" class="primary" id="addCatBtn">Ajouter</button></div>
-        <div class="chip-row"><span class="chip-label">Utilisée par</span><label class="checkline"><input type="checkbox" id="newCatAmb" checked> Ambulance</label><label class="checkline"><input type="checkbox" id="newCatVsl"> VSL / Taxi</label></div>
-      </details>
-      <details class="form-card fold">
-        <summary><h3>Catégories du magasin</h3></summary><p class="muted">Ce sont les groupes de la rubrique Magasin (armoires, étagères…). Supprimer une catégorie déplace son matériel dans « Autres ».</p>
-        <div id="magCatList"></div>
-        <div class="cat-add"><input id="newMagCatInput" placeholder="Nouvelle catégorie du magasin"><button type="button" class="primary" id="addMagCatBtn">Ajouter</button></div>
-      </details>
-      
-<div class="form-card">
-        <h3>Exporter une sauvegarde</h3><p class="muted">Enregistre l'inventaire, les signalements et l'historique des transferts dans un fichier JSON sur ton appareil.</p>
-        <button class="primary wide" id="exportBtn">Télécharger ma sauvegarde</button>
-      </div>
-      <div class="form-card">
-        <h3>Restaurer une sauvegarde</h3><p class="muted">La restauration remplace les données actuellement présentes sur cet appareil.</p>
-        <label class="file-label">Choisir un fichier JSON<input id="importFile" type="file" accept="application/json,.json"></label>
-      </div>
-      <div class="privacy"><strong>Confidentialité</strong><p>Aucun compte, aucune synchronisation et aucun envoi automatique. Les données restent dans le stockage local du navigateur. Conserve régulièrement une sauvegarde sur un support sûr.</p></div>
-      <button class="danger-outline" id="resetBtn">Réinitialiser les données de l'application</button>
+    </div>
+    <button id="calcRun" class="primary full">Calculer</button>
+    <div id="calcResult" class="calculator-result" aria-live="polite">Saisis les valeurs puis appuie sur Calculer.</div>
+    <p class="muted smalltext">L'estimation reprend les données et les taux du cycle sélectionné. Les heures sont ajoutées à chaque semaine restante du cycle ; les seuils hebdomadaires d’heures supplémentaires sont recalculés. Le résultat reste indicatif et ne remplace pas un bulletin réel.</p>
+  </section>
+</div>
+<main>
+<section id="calendar" class="panel active">
+  <div class="calendar-head">
+    <button id="prevMonth" class="secondary" aria-label="Mois précédent">‹</button>
+    <label class="month-picker" aria-label="Choisir le mois affiché">
+      <span id="monthDisplay">Décembre 2026</span>
+      <input id="homeMonth" class="calendar-month-input" type="month" aria-label="Choisir le mois affiché">
+    </label>
+    <button id="nextMonth" class="secondary" aria-label="Mois suivant">›</button>
+  </div>
+  <div class="calendar-grid" id="calendarGrid"></div>
+  <div class="legend"><span>● Travail</span><span>● Congé</span><span>● Arrêt</span><span>● Repos</span><span>● Jour férié</span></div>
+  <div class="cycle-choice">
+    <label class="cycle-picker-label" for="activeCycle">Cycle utilisé pour le calcul de l'estimation du net
+      <select id="activeCycle"></select>
+    </label>
+  </div>
+  <section class="card cycle-summary" aria-labelledby="cycleSummaryTitle">
+    <h3 id="cycleSummaryTitle">Récapitulatif du cycle</h3>
+    <div class="cycle-summary-grid">
+      <div class="cycle-metric"><span>Heures de base</span><strong id="homeBaseHours">0 h</strong></div>
+      <div class="cycle-metric"><span>Salaire brut</span><strong id="homeGross">0 €</strong></div>
+      <div class="cycle-metric"><span>Heures supplémentaires 25 %</span><strong id="homeOt25">0 h</strong></div>
+      <div class="cycle-metric"><span>Heures supplémentaires 50 %</span><strong id="homeOt50">0 h</strong></div>
+      <div class="cycle-metric cycle-net"><span>Net estimé</span><strong id="simNet">0 €</strong></div>
+    </div>
+    <div class="cal-calculation-data" hidden aria-hidden="true"><span id="homeCount"></span><span id="homeHours"></span><span id="simDeductions"></span><span id="simReimburse"></span></div>
+  </section>
+  <div class="cal-print-action"><button id="printPdf" class="secondary full">Imprimer le calendrier / Enregistrer en PDF</button></div>
+  <div id="dayEditor" class="card hidden">
+    <div class="section-head"><h3 id="editorTitle">Nouvelle journée</h3><button id="closeEditor" class="textbtn">Fermer</button></div>
+    <div class="formgrid">
+      <label><span id="fDateLabel">Date</span><input id="fDate" type="date" required></label>
+      <label>Type de journée<select id="fStatus"><option value="work">Travail</option><option value="rest">Repos / non travaillé</option><option value="leave">Congés payés</option><option value="sick">Arrêt maladie</option><option value="stop">Arrêt de travail</option></select></label>
+      <div id="dayAbsenceFields" class="absence-fields hidden">
+        <label>Date de fin<input id="fAbsenceEnd" type="date"></label>
+        <div id="dayCarenceFields" class="carence-fields hidden">
+          <div class="carence-date-grid">
+            <label>1er jour de carence<input id="fCarence1" type="date"></label>
+            <label>2e jour de carence<input id="fCarence2" type="date"></label>
+            <label>3e jour de carence<input id="fCarence3" type="date"></label>
+          </div>
+          <p id="carenceSelectedSummary" class="carence-summary muted smalltext">Aucun jour de carence sélectionné.</p>
+          <p class="muted smalltext">Les jours de carence sont facultatifs. Tu peux en sélectionner zéro, un, deux ou trois.</p>
         </div>
-  </dialog>
-  <dialog id="magasinDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">STOCK DU MAGASIN</div><h2 id="magTitle">Matériel du magasin</h2></div><button type="button" class="icon-btn" id="magClose" aria-label="Fermer">×</button></div>
-      <input type="hidden" id="magId">
-      <label>Désignation<input id="magName"></label>
-      <label id="magPlaceRow">Catégorie<select id="magPlace"></select></label>
-      <div class="form-row"><label>/u<input id="magUnit" type="number" min="0" step="1"></label><label>Quantité<input id="magQty" type="number" min="0" step="1"></label></div>
-      <label>Date de péremption<input id="magDate" type="date"></label>
-      <div class="dialog-actions"><button type="button" class="danger-outline" id="magDelete">Supprimer</button><span></span><button type="button" class="secondary" id="magCancel">Annuler</button><button type="button" class="primary" id="magSave">Enregistrer</button></div>
+      </div>
+      <label id="dayStartField" class="hidden">Début<input id="fStart" type="text" inputmode="numeric" placeholder="Ex. 730"></label>
+      <label id="dayEndField" class="hidden">Fin<input id="fEnd" type="text" inputmode="numeric" placeholder="Ex. 1930"></label>
+      <div id="dayWorkFields" class="formgrid">
+        <div class="work-options-row">
+          <label>Pause (min)<input id="fBreak" type="number" min="0" step="5" placeholder="0"></label>
+          <label>Repas<select id="fMeal"><option value="">Aucun</option><option value="PLT">PLT</option><option value="Ext">Ext</option></select></label>
+          <label>Garde<select id="fGarde"><option value="">Aucune</option><option value="AS">AS</option><option value="GPJ">GPJ/N</option></select></label>
+        </div>
+        <p class="muted smalltext auto-pay-info">Dim/Fer et Majoration HJF sont calculés automatiquement selon le jour travaillé et les horaires saisis.</p>
+        <label>Note<textarea id="fNote" rows="2" placeholder="Garde SAMU, mission, information complémentaire…"></textarea></label>
+      </div>
     </div>
-  </dialog>
-  <dialog id="vslDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">VSL / TAXI</div><h2 id="vslTitle">Véhicule</h2></div><button type="button" class="icon-btn" id="vslClose" aria-label="Fermer">×</button></div>
-      <input type="hidden" id="vslOrig"><input type="hidden" id="vslKind" value="vsl">
-      <label>Nom du véhicule<input id="vslId" placeholder="Ex. : A10 ou V6"></label>
-      <label>Immatriculation<input id="vslPlate"></label>
-      <label>Téléphone<input id="vslTel" type="tel"></label>
-      <label>Contrôle technique<input id="vslCt" type="date"></label>
-      <div class="dialog-actions"><span></span><span></span><button type="button" class="secondary" id="vslCancel">Annuler</button><button type="button" class="primary" id="vslSave">Enregistrer</button></div>
+    <div class="day-editor-actions"><button id="cancelDay" class="secondary">Annuler</button><button id="saveDay" class="primary">Enregistrer</button></div>
+  </div>
+</section>
+<section id="cycles" class="panel">
+  <div class="eyebrow">ORGANISATION DE LA PÉRIODE DE PAIE</div><h2>Cycles</h2>
+  <div class="card"><h3>Créer ou modifier un cycle</h3><div class="formgrid"><label>Nom du cycle<input id="cycleName" value="Cycle 1"></label><label>Durée<select id="cycleWeeks"><option value="4">4 semaines</option><option value="5">5 semaines</option></select></label><label>Date de début<input id="cycleStart" type="date"></label><label>Date de fin<input id="cycleEnd" type="date"></label></div><button id="saveCycle" class="primary full">Enregistrer le cycle</button><p class="muted smalltext">Les dates de début et de fin se gèrent uniquement ici. Tu peux créer plusieurs cycles pour toute l'année.</p></div>
+  <div class="card"><h3>Mes cycles</h3><div id="cyclesList" class="week-list"></div></div>
+</section>
+<section id="planning" class="panel">
+  <div class="eyebrow">PLANNING MENSUEL</div><h2>Planning</h2>
+  <div class="card">
+    <h3>Photographier mon planning</h3>
+    <label>Prendre ou choisir une photo<input id="planningPhotoInput" type="file" accept="image/*" capture="environment"></label>
+    <p class="muted smalltext">La photo est enregistrée sur cet appareil pour pouvoir la consulter plus tard, même hors ligne. Cette version permet la consultation de l’image ; la reconnaissance automatique des cases sera ajoutée séparément.</p>
+    <div id="planningPhotoView" class="photo-preview hidden"></div>
+    <div class="button-row"><button id="planningPhotoDelete" class="danger hidden" type="button">Supprimer la photo</button></div>
+  </div>
+</section>
+<section id="routes" class="panel">
+  <div class="eyebrow">IMPORT DU CARNET DE ROUTE</div><h2>Carnets de route</h2>
+  <div class="card">
+    <label>Photo de la semaine<input id="routePhoto" type="file" accept="image/*" capture="environment"></label>
+    <div id="routePreview" class="photo-preview hidden"></div>
+    <p class="muted smalltext">Importe une photo nette de ton carnet. L'application conserve la saisie manuelle comme solution de vérification : les horaires, pauses, repas, gardes, congés et arrêts doivent être contrôlés avant validation. Cette version ne dispose pas encore d'un moteur OCR embarqué fiable hors ligne.</p>
+    <label>Texte / informations à reprendre<textarea id="routeNotes" rows="4" placeholder="Tu peux recopier les horaires reconnus ou noter les éléments à saisir…"></textarea></label>
+    <button id="routeToCalendar" class="primary full">Aller au calendrier pour saisir et valider les journées</button>
+  </div>
+</section>
+  <section id="settings" class="panel">
+    <div class="eyebrow">PARAMÈTRES REPRIS DU CLASSEUR</div><h2>Réglages de paie</h2>
+    <div class="card">
+      <h3>Base et éléments variables</h3>
+      <div class="formgrid">
+        <label>Salaire de base (€)<input id="sBase" type="number" step="0.01"></label>
+        <label>Taux horaire (€)<input id="sRate" type="number" step="0.0001"></label>
+        <label>Ancienneté (%)<input id="sSeniority" type="number" step="0.01"></label>
+        <label>HS 25 % — taux horaire (€)<input id="sOt25" type="number" step="0.0001"></label>
+        <label>HS 50 % — taux horaire (€)<input id="sOt50" type="number" step="0.0001"></label>
+        <label>HS non majorées — taux (€)<input id="sNonMaj" type="number" step="0.01"></label>
+        <label>Repas unique PLT (€)<input id="sPlt" type="number" step="0.01"></label>
+        <label>Repas extérieur P.EXT (€)<input id="sPext" type="number" step="0.01"></label>
+        <label>Prime AS / UPH (€)<input id="sAs" type="number" step="0.01"></label>
+        <label>Prime GPJ/N (€)<input id="sGpj" type="number" step="0.01"></label>
+        <label>Dimanche / férié (€)<input id="sDimfer" type="number" step="0.01"></label>
+        <label>Majoration heure fériée (€)<input id="sMajHjf" type="number" step="0.01"></label>
+        <label>Dépassement 12 h (€)<input id="sDep12" type="number" step="0.01"></label>
+        <label>Congé pris — déduction par jour (€)<input id="sCpDed" type="number" step="0.01"></label>
+        <label>Congé payé — indemnité par jour (€)<input id="sCpPay" type="number" step="0.01"></label>
+      </div>
+      <h3 class="spaced">Seuils hebdomadaires</h3>
+      <div class="formgrid">
+        <label>Seuil heures supplémentaires (h)<input id="sThreshold" type="number" step="0.25"></label>
+        <label>Seuil de passage à 150 % (h)<input id="sThreshold150" type="number" step="0.25"></label>
+        <label>Réduction par JF (h)<input id="sJfReduction" type="number" step="0.1"></label>
+        <label>Réduction par CP J (h)<input id="sCpReduction" type="number" step="0.1"></label>
+        <label>Heures ajoutées par semaine complète de congé<input id="sLeaveHours" type="number" step="0.25"></label>
+        <label>Jours CP par semaine complète<input id="sLeaveDays" type="number" step="0.5"></label>
+      </div>
+      <h3 class="spaced">Cotisations et contributions</h3>
+      <div class="formgrid">
+        <label>Incapacité / invalidité (%)<input id="sDisability" type="number" step="0.001"></label>
+        <label>Complément santé fixe (€)<input id="sHealth" type="number" step="0.01"></label>
+        <label>Retraite 1 (%)<input id="sRet1" type="number" step="0.001"></label>
+        <label>Retraite 2 (%)<input id="sRet2" type="number" step="0.001"></label>
+        <label>Retraite 3 (%)<input id="sRet3" type="number" step="0.001"></label>
+        <label>Financement dialogue (%)<input id="sDialogue" type="number" step="0.001"></label>
+        <label>CSG déductible (%)<input id="sCsg1" type="number" step="0.001"></label>
+        <label>CSG non déductible (%)<input id="sCsg2" type="number" step="0.001"></label>
+        <label>Exonération sociale sur HS (%)<input id="sHsExempt" type="number" step="0.001"></label>
+      </div>
+      <div class="button-row right"><button id="resetSettings" class="secondary">Valeurs du classeur</button><button id="saveSettings" class="primary">Enregistrer</button></div>
     </div>
-  </dialog>
-  <dialog id="listDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">LISTE</div><h2 id="listTitle">Matériel</h2></div><button type="button" class="icon-btn" id="listClose" aria-label="Fermer">×</button></div>
-      <div id="listInfo" class="hint"></div>
-      <button type="button" class="primary list-opt" data-list="urgent">🛒 Achat urgent</button>
-      <button type="button" class="secondary list-opt" data-list="later">⏳ En attente (achat plus tard)</button>
-      <button type="button" class="secondary list-opt" data-list="hidden">🔕 Masquer l’alerte</button>
-      <p class="muted">« Masquer l’alerte » retire le matériel de la liste des alertes : il reste visible dans cette liste et dans son véhicule.</p>
-      <button type="button" class="danger-outline" id="listRemove">Retirer de toutes les listes</button>
+    <div class="card">
+      <h3>Données et exports</h3>
+      <p class="muted smalltext">Les données sont conservées localement dans ce navigateur, sur cet appareil. Exporte une sauvegarde régulièrement.</p>
+      <div class="button-row">
+        <button id="exportExcel" class="action">Exporter Excel (.xls)</button>
+        <button id="exportPdfSettings" class="action secondary">Exporter PDF</button>
+      </div>
+      <div class="button-row">
+        <button id="exportJson" class="secondary">Sauvegarde JSON</button>
+        <label class="file-button">Importer JSON<input id="importJson" type="file" accept=".json,application/json"></label>
+      </div>
+      <button id="clearAll" class="danger">Effacer toutes les données</button>
     </div>
-  </dialog>
-  <dialog id="famEditDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">QUANTITÉS ARS</div><h2 id="famEditTitle">Variantes</h2></div><button type="button" class="icon-btn" id="famEditClose" aria-label="Fermer">×</button></div>
-      <div id="famEditRows"></div>
-      <div class="dialog-actions"><span></span><span></span><button type="button" class="secondary" id="famEditCancel">Annuler</button><button type="button" class="primary" id="famEditSave">Enregistrer</button></div>
+    <div class="card">
+      <h3>Calculs & limites du classeur</h3>
+      <ul class="limits">
+        <li>La feuille <b>SALAIRE - REF</b> fixe le brut à partir du salaire de base, des congés, des heures supplémentaires, de l'ancienneté et des primes.</li>
+        <li>Les heures supplémentaires sont calculées par semaine : 35 h à 43 h à 125 %, puis au-delà de 43 h à 150 %.</li>
+        <li>La ligne « HS non majorées » utilise un seuil réduit par JF et CP J. Les formules CP J des cellules T20:X20 semblent décalées (elles se référencent entre semaines) ; l'application utilise la valeur 5,8 h indiquée en Z19 comme paramètre modifiable.</li>
+        <li>Les congés payés saisis par dates ajoutent 5 h 50 min par jour du lundi au samedi (35 h pour six jours) et comptent 6 jours CP par semaine complète. Les montants de déduction (70 €) et d'indemnité (75,75 €) par jour sont repris des cellules Z21 et Z22.</li>
+        <li>L'ancienneté est calculée à 2 % de la base + montants HS 25 %, HS 50 % et HS non majorées, comme dans la formule de la feuille de référence.</li>
+        <li>L'exonération sociale de 11,31 % est appliquée aux seuls montants HS 25 % et HS 50 %, comme le formule C25 (qui référence C5+C6).</li>
+        <li>Les cotisations sont simplifiées selon les taux de la feuille : elles sont appliquées au brut sans reproduire les éventuels plafonds et assiettes distinctes d'un bulletin réel.</li>
+        <li>La valeur « Net » est donc une estimation de contrôle, jamais un montant officiel garanti.</li>
+      </ul>
+      <p class="source-note">Classeur source analysé : <b>SALAIRE Ambulancier.xlsx</b> · feuille de référence : <b>SALAIRE - REF</b>.</p>
     </div>
-  </dialog>
-  <dialog id="famTransferDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">TRANSFERT COMPLET</div><h2 id="ftTitle">Variantes</h2></div><button type="button" class="icon-btn" id="ftClose" aria-label="Fermer">×</button></div>
-      <div id="ftInfo" class="hint"></div>
-      <label id="ftVehLabel">Véhicule d’arrivée<select id="ftVeh"></select></label>
-      <label id="ftZoneRow">Zone d’arrivée<select id="ftZone"></select></label>
-      <div class="dialog-actions"><span></span><span></span><button type="button" class="secondary" id="ftCancel">Annuler</button><button type="button" class="primary" id="ftGo">Tout transférer</button></div>
-    </div>
-  </dialog>
-  <dialog id="statusDialog">
-    <div class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow" id="stEyebrow">VÉHICULE</div><h2 id="stTitle">Matériel</h2></div><button type="button" class="icon-btn" id="stClose" aria-label="Fermer">×</button></div>
-      <div id="stList"></div>
-    </div>
-  </dialog>
-  <dialog id="transferDialog">
-    <form id="transferFormModal" class="dialog-form">
-      <div class="dialog-head"><div><div class="eyebrow">MOUVEMENT DE STOCK</div><h2>Transférer le matériel</h2></div><button type="button" class="icon-btn" id="closeTransferBtn" aria-label="Fermer">×</button></div>
-      <input type="hidden" id="transferSourceId">
-      <div id="transferMaterialLabel" class="hint"></div>
-      <label id="transferFleetRow">Destination<select id="transferFleet"><option value="amb">Ambulance</option><option value="vsl">VSL / Taxi</option></select></label>
-      <div class="form-row"><label>Quantité<input id="transferQtyModal" type="number" min="1" step="1" value="1" required></label><label>Ambulance d’arrivée<select id="transferDestVehicle" required></select></label></div>
-      <label id="transferZoneRow">Zone d’arrivée<select id="transferDestZone" required></select></label>
-      <label>Ligne de destination<select id="transferDestLine"></select></label>
-      <label id="transferMergeRow">Si le matériel existe déjà<select id="transferMerge"><option value="merge">Ajouter à la ligne existante</option><option value="separate">Créer une ligne séparée (dates différentes)</option></select></label>
-      <label id="transferCatRow">Catégorie de la nouvelle ligne<select id="transferCategory"></select></label>
-      <label id="transferLocRow">Emplacement d’arrivée<input id="transferDestLocation" placeholder="Ex. : Tiroir haut côté brancard"></label>
-      <label class="checkline"><input type="checkbox" id="transferDateChanged"> La date de péremption change</label>
-      <label id="transferNewDateRow">Nouvelle date de péremption<input id="transferNewDate" type="date"></label>
-      <div id="transferInfo" class="hint"></div>
-      <div class="dialog-actions"><span></span><button type="button" class="secondary" id="cancelTransferBtn">Annuler</button><button class="primary" type="submit">Confirmer le transfert</button></div>
-    </form>
-  </dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=34"></script>
+  </section>
+
+</main>
+<footer>SALAIRE Ambulancier · application personnelle · données locales</footer>
+<script src="./salary-core.js"></script>
+<script src="./app.js"></script>
 </body></html>

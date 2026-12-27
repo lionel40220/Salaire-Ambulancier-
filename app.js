@@ -1,774 +1,171 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const STORE='inventaire-ambulance-data-v1';
-let seed=null,state=null;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const uid=()=>globalThis.crypto?.randomUUID?.()||('id-'+Date.now()+'-'+Math.random().toString(16).slice(2));
-const dateFR=v=>v?new Date(v+'T00:00:00').toLocaleDateString('fr-FR'):'Non renseignée';
-const nowISO=()=>new Date().toISOString();
-const FAMILY=[
- {name:'Gants à usage unique',variants:['S','M','L','XL'],kind:'gloves',required:3,unit:'boîtes'},
- {name:"Sonde d'aspiration L50",variants:['Vert','Orange','Rouge','Bleu','Blanc','Noir'],kind:'sonde',required:3,unit:'unités'},
- {name:'Canule de Guedel',variants:['Size 1','Size 2','Size 3','Size 4','Size 5'],kind:'guedel',required:3,unit:'unités'}
-];
-const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,"'").replace(/\s+/g,' ').trim().toLocaleLowerCase('fr');
-function familyInfo(item){
- if(item.variantOf){const f=FAMILY.find(x=>x.kind===item.variantOf);if(f)return {family:f,variant:item.variant||null,control:!item.variant}}
- const n=norm(item.name);
- let m=n.match(/^gants\s+(s|m|l|xl)$/);if(m)return {family:FAMILY[0],variant:m[1].toUpperCase(),control:false};
- if(n==='gants'||n==='gants a usage unique')return {family:FAMILY[0],variant:null,control:true};
- m=n.match(/^sonde d'aspiration(?:\s+l50)?(?:\s*[:\-])?\s*(vert(?:e)?|orange|rouge|bleu(?:e)?|blanc(?:he)?|noir(?:e)?)$/);
- if(m){const c={vert:'Vert',verte:'Vert',orange:'Orange',rouge:'Rouge',bleu:'Bleu',bleue:'Bleu',blanc:'Blanc',blanche:'Blanc',noir:'Noir',noire:'Noir'};return {family:FAMILY[1],variant:c[m[1]],control:false}}
- if(/^sonde d'aspiration(?:\s+l50)?\s*:?$/.test(n))return {family:FAMILY[1],variant:null,control:true};
- m=n.match(/^canule\s+de\s+guedel\s*:?\s*(size\s*[1-5])?$/);
- if(m){if(m[1])return {family:FAMILY[2],variant:'Size '+m[1].replace(/\D/g,''),control:false};return {family:FAMILY[2],variant:null,control:true}}
- return null;
-}
-const familyVariants=(f,items)=>[...new Set([...f.variants,...items.map(i=>variantName(i,f)).filter(Boolean)])];
-function familyParent(item){const x=familyInfo(item);return x?.control?x.family:null}
-function variantName(item,f){const x=familyInfo(item);return x&&x.family.kind===f.kind&&!x.control?x.variant:null}
-function isFamilyControl(item){return !!familyParent(item)}
-function activeFamilyRows(items){
- const out=[],byVehicle=new Map();
- for(const i of items){const x=familyInfo(i);if(!x)continue;const key=x.family.kind+'|'+i.vehicle.split(' - ')[0];if(!byVehicle.has(key))byVehicle.set(key,{family:x.family,variants:[],controls:[]});(x.control?byVehicle.get(key).controls:byVehicle.get(key).variants).push(i)}
- for(const g of byVehicle.values())out.push(...(g.variants.length?g.variants:g.controls));
- return out;
-}
-function effectiveInventoryItems(items=ambItems()){const familyRows=activeFamilyRows(items);const familyIds=new Set(items.filter(i=>familyInfo(i)).map(i=>i.id));return [...items.filter(i=>!familyIds.has(i.id)),...familyRows]}
-function displayItemName(i){const x=familyInfo(i);return x?`${x.family.name}${x.variant?' · '+x.variant:' · Variante non renseignée'}`:i.name}
-function loadSeed(){return fetch('./inventory-seed.json').then(r=>r.json())}
-function save(){state.seedVersion=seed.version;localStorage.setItem(STORE,JSON.stringify(state));render()}
-function dateStatus(item){
- if(item.expiry){const d=new Date(item.expiry+'T23:59:59'),now=new Date(),limit=new Date();limit.setMonth(limit.getMonth()+6);if(d<new Date(new Date().toDateString()))return 'Périmé';if(d<=limit)return 'Date courte'}
- if(item.sourceFlag==='X')return 'À remplacer';
- if(item.sourceFlag==='!')return 'À contrôler';
- if(item.sourceFlag==='✓')return 'Conforme';
- if(item.expiry)return 'Conforme';return 'Date absente'
-}
-const STATUS_ORDER=['Signaler','Périmé','Manquant','Date courte','À remplacer','À contrôler','Date absente','Conforme','Conforme','Facultatif'];
-function entitySummary(items,family,controls=[]){
- const vsl=items.length&&isVsl(items[0]);
- if(!family){
-  const order=STATUS_ORDER,_o=['Signaler','Périmé','Manquant','Date courte','À remplacer','À contrôler','Date absente','Conforme','Conforme'];
-  const sts=items.map(itemStatus).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
-  const q=items.reduce((n,i)=>n+Number(i.actual||0),0),r=items.reduce((n,i)=>n+Number(i.required||0),0);
-  return {qty:q,required:r,expiry:items.map(i=>i.expiry).filter(Boolean).sort()[0]||null,status:!vsl&&!r&&!q&&sts[0]!=='Signaler'?'Facultatif':sts[0]};
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id), Core=window.SalaryCore, STORAGE="salaireAmbulancierDataV1";
+const isoLocal=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today=()=>isoLocal(new Date()), money=n=>(Number(n)||0).toLocaleString("fr-FR",{style:"currency",currency:"EUR"}), val=id=>Number($(id)?.value)||0;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const defaultData=()=>({days:[],weekSettings:{},settings:{...Core.DEFAULTS},slip:{},cycles:[],absences:[],activeCycleId:null});
+let data;try{data=JSON.parse(localStorage.getItem(STORAGE))||defaultData()}catch{data=defaultData()}
+data.days=Array.isArray(data.days)?data.days:[];data.weekSettings=data.weekSettings||{};data.settings={...Core.DEFAULTS,...(data.settings||{})};data.slip=data.slip||{};data.cycles=Array.isArray(data.cycles)?data.cycles:[];data.absences=Array.isArray(data.absences)?data.absences:[];
+// Migration douce de l'ancien cycle unique vers la nouvelle liste annuelle.
+if(!data.cycles.length&&data.cycle?.start){const weeks=Number(data.cycle.weeks)||4,s=new Date(data.cycle.start+"T12:00:00"),e=new Date(s);e.setDate(e.getDate()+weeks*7-1);data.cycles.push({id:"cycle-legacy",name:"Cycle 1",start:data.cycle.start,end:isoLocal(e)});data.activeCycleId="cycle-legacy"}
+let editingId=null,editingAbsenceId=null,editingCycleId=null;
+function activeCycle(){return data.cycles.find(c=>c.id===data.activeCycleId)||data.cycles[0]||null}
+function cycleDays(c=activeCycle()){return c?data.days.filter(d=>d.date>=c.start&&d.date<=c.end):[]}
+function cycleRange(c=activeCycle()){return c?{start:c.start,end:c.end}:null}
+function dayHours(d){return (d.status||"work")==="work"&&d.start&&d.end?Core.hoursFromTimes(d.start,d.end,d.break):Number(d.tte)||0}
+function remainingCycleWeekEnds(c){if(!c)return[];const startKey=today()>c.start?today():c.start;if(startKey>c.end)return[];const cursor=new Date(startKey+"T12:00:00"),last=new Date(c.end+"T12:00:00"),ends=[];while(cursor<=last){const daysToSunday=cursor.getDay()===0?0:7-cursor.getDay();const weekEnd=new Date(cursor);weekEnd.setDate(weekEnd.getDate()+daysToSunday);if(weekEnd>last)weekEnd.setTime(last.getTime());ends.push(isoLocal(weekEnd));cursor.setTime(weekEnd.getTime());cursor.setDate(cursor.getDate()+1)}return ends}
+function compute(c=activeCycle(),additionalHoursPerWeek=0) {const range=cycleRange(c); if(!range){const z=Core.calculate([],{},data.settings,"");return {...z,gross:0,net:0,totalDeductions:0,reimbursement:0,totalHours:0,ot25Hours:0,ot50Hours:0,nonMajHours:0}};const calcDays=data.days.map(d=>{const h=holidayFor(d.date),worked=(d.status||"work")==="work",tte=dayHours(d),dep12=worked?Math.round(Math.max(0,tte-12)*4):0;return {...d,tte,dep12,jf:h?(worked?"X":1):Number(d.jf)||0}});const seen=new Set(calcDays.map(d=>d.date));const cur=new Date(range.start+"T12:00:00"),last=new Date(range.end+"T12:00:00");while(cur<=last){const key=isoLocal(cur);if(holidayFor(key)&&!seen.has(key))calcDays.push({date:key,status:"rest",tte:0,jf:1});cur.setDate(cur.getDate()+1)}if(Number(additionalHoursPerWeek)>0){remainingCycleWeekEnds(c).forEach(date=>calcDays.push({date,status:"work",tte:Number(additionalHoursPerWeek),dep12:0,jf:holidayFor(date)?"X":0}))}return Core.calculate(calcDays,data.weekSettings,data.settings,"",range,data.absences)}
+function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(data));render()}catch(e){alert("Stockage local indisponible ou plein. Exporte une sauvegarde JSON.")}}
+function switchTab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));if(id==="calendar")render();window.scrollTo({top:0,behavior:"smooth"})}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
+function dayStatus(d){return ({work:"Travail",leave:"Congé payé",sick:"Arrêt",rest:"Repos"})[d.status||"work"]||"Travail"}
+function parseClock(v){let s=String(v||"").replace(/\D/g,"");if(!s)return "";if(s.length<=2)s=s.padStart(2,"0")+"00";else if(s.length===3)s="0"+s;else s=s.slice(-4);const h=Number(s.slice(0,2)),m=Number(s.slice(2));return h<=23&&m<=59?`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`:""}
+function bindClock(id){const el=$(id);if(!el)return;el.type="text";el.inputMode="numeric";el.placeholder=id==="fStart"?"Ex. 730":"Ex. 1930";el.maxLength=5;if(el.dataset.clockBound)return;el.dataset.clockBound="1";el.addEventListener("input",()=>{el.value=el.value.replace(/\D/g,"").slice(0,4)})}
+function easterSunday(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;return new Date(y,month-1,day)}
+function holidays(y){const fixed=[[1,1,"Jour de l’An"],[5,1,"Fête du Travail"],[5,8,"Victoire 1945"],[7,14,"Fête nationale"],[8,15,"Assomption"],[11,1,"Toussaint"],[11,11,"Armistice"],[12,25,"Noël"]];const out={};fixed.forEach(([m,d,n])=>out[`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`]=n);const e=easterSunday(y);[[1,"Lundi de Pâques"],[39,"Ascension"],[50,"Lundi de Pentecôte"]].forEach(([offset,n])=>{const x=new Date(e);x.setDate(x.getDate()+offset);out[isoLocal(x)]=n});return out}
+function holidayFor(date){return holidays(Number(date.slice(0,4)))[date]||""}
+function absenceFor(date){return data.absences.find(a=>date>=a.start&&date<=a.end)||null}
+function absenceHoursFor(date,absence=absenceFor(date)){
+ if(!absence)return 0;
+ const day=new Date(date+"T12:00:00").getDay();
+ if(day===0)return 0; // Le dimanche ne génère jamais d'heures d'absence.
+ if(absence.type==="Arrêt maladie"){
+  let carence=absence.carenceDates;
+  if(!Array.isArray(carence)){
+   carence=[];const d=new Date(absence.start+"T12:00:00");
+   for(let i=0;i<3;i++){carence.push(isoLocal(d));d.setDate(d.getDate()+1)}
+  }
+  if(carence.includes(date))return 0;
  }
- const qty=items.reduce((n,i)=>n+Number(i.actual||0),0);
- const varSum=items.reduce((n,i)=>n+Number(i.required||0),0),ctrlSum=controls.reduce((n,i)=>n+Number(i.required||0),0);
- const required=vsl?0:(family?(varSum>0?varSum:(ctrlSum>0?ctrlSum:family.required)):varSum);
- const dated=[...items.filter(i=>Number(i.actual)>0),...controls].map(i=>i.expiry).filter(Boolean).sort();
- const expiry=dated[0]||null,ds=dateStatus({expiry,sourceFlag:null});
- let status;
- if(items.some(i=>i.nonOperational))status='Signaler';
- else if(ds==='Périmé')status=ds;
- else if(qty<required)status='Manquant';
- else status=ds==='Date absente'&&!vsl?(qty===0?'Manquant':'Conforme'):ds;
- if(!vsl&&!required&&!qty&&status!=='Signaler')status='Facultatif';
- return {qty,required,expiry,status};
+ return 35/6; // 5 h 50 par jour du lundi au samedi.
 }
-const qtyZeroNoDate=i=>i.actual!=null&&(Number(i.actual)||0)===0&&!i.expiry;
-function itemStatus(i){if(i.nonOperational)return 'Signaler';if(!isVsl(i)&&!Number(i.required)&&!Number(i.actual))return 'Facultatif';const ds=dateStatus(i);if(ds==='Périmé')return ds;if(i.actual<i.required||qtyZeroNoDate(i))return 'Manquant';if(!i.expiry&&i.actual!=null)return 'Conforme';return ds}
-function badgeClass(s){if(s==='Facultatif')return 'opt';if(s==='Absent')return 'bad';if(s==='Conforme'||s==='Conforme')return 'good';if(s==='Date courte'||s==='À contrôler')return 'warn';if(s==='Signaler'||s==='Périmé'||s==='Manquant'||s==='À remplacer'||s==='Date absente')return 'bad';return 'info'}
-const isVsl=i=>i.fleet==='vsl';
-const ambItems=()=>state.items.filter(i=>!isVsl(i)),vslItems=()=>state.items.filter(isVsl);
-let invMode=(()=>{try{return localStorage.getItem('inventaire-mode')==='vsl'?'vsl':'amb'}catch(e){return 'amb'}})();
-const _numSort=(a,b)=>a.localeCompare(b,'fr',{numeric:true});
-function vslNames(){return [...new Set([...(state.vslInfo||[]).map(v=>v.id),...vslItems().map(i=>i.vehicle)])].sort(_numSort)}
-const ZONE_LABELS=[['C','C · Cellule'],['SS','SS · Sacs de secours'],['T','T · Tiroirs']];
-function fillOpts(sel,pairs){sel.innerHTML=pairs.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}
-const vehCmp=(a,b)=>{const ba=String(a).split(' - ')[0],bb=String(b).split(' - ')[0],ra=/^AG/i.test(ba)?0:1,rb=/^AG/i.test(bb)?0:1;return ra-rb||ba.localeCompare(bb,'fr',{numeric:true})||String(a).localeCompare(String(b),'fr',{numeric:true})};
-function ambulanceNames(){return [...new Set([...(state.ambInfo||[]).map(v=>v.id),...ambItems().map(i=>i.vehicle.split(' - ')[0])])].sort(vehCmp)}
-function zonesFor(vehicle){return [...new Set(ambItems().filter(i=>i.vehicle.split(' - ')[0]===vehicle).map(i=>i.vehicle))].sort()}
-function fillSelect(sel,values,first){sel.innerHTML=(first?`<option value="">${esc(first)}</option>`:'')+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}
-function initFilters(){
- const vf=$('#vehicleFilter'),oldV=vf.value,names=invMode==='vsl'?vslNames():ambulanceNames();
- fillSelect(vf,['Tous',...names]);vf.value=names.includes(oldV)?oldV:'Tous';updateZoneFilter();buildVehBar();buildZoneBar();vf.parentElement.style.display='none';
- 
- $('#zoneRow').style.display='none';
- $('#modeAmb').classList.toggle('active',invMode==='amb');$('#modeVsl').classList.toggle('active',invMode==='vsl');
- $('#searchInput').placeholder=invMode==='vsl'?'Nom du matériel VSL / Taxi…':'Nom du matériel…';
-}
-const BAD_ST=['Périmé','Manquant','Signaler'],WARN_ST=['Date courte'];
-function vehHealth(kind){
- const out=new Map();
- for(const e of makeEntities(kind==='vsl'?vslItems():ambItems())){
-  const st=entitySummary(e.items,e.family,e.controlItems||[]).status,v=e.vehicle.split(' - ')[0],o=out.get(v)||out.set(v,{g:0,o:0,r:0,n:0}).get(v);
-  if(st==='Facultatif'){o.n++;continue}if(BAD_ST.includes(st))o.r++;else if(WARN_ST.includes(st))o.o++;else o.g++;
- }
- return out;
-}
-const stClass=st=>st==='Facultatif'?'n':BAD_ST.includes(st)?'r':WARN_ST.includes(st)?'o':'g';
-const DOT_TXT={g:'conforme(s)',o:'date(s) courte(s)',r:'à traiter',n:'facultatif(s)'};
-const dot=(c,n,t,kind,v)=>`<i class="dot ${c}${n?' blink':' off'}" title="${n} ${t}" data-dk="${c}" data-dkind="${kind||''}" data-dv="${esc(v||'')}" role="button"></i>`;
-const dotsHtml=(h,v,kind)=>`<span class="dots">${dot('g',h.g,DOT_TXT.g,kind,v)}${dot('o',h.o,DOT_TXT.o,kind,v)}${dot('r',h.r,DOT_TXT.r+' (périmé, manquant ou absent)',kind,v)}${dot('n',h.n,DOT_TXT.n,kind,v)}</span>`;
-function statusEntries(kind,v,cls){
- return makeEntities(kind==='vsl'?vslItems():ambItems()).filter(e=>e.vehicle.split(' - ')[0]===v).map(e=>({e,s:entitySummary(e.items,e.family,e.controlItems||[])})).filter(x=>stClass(x.s.status)===cls)
-  .sort((a,b)=>_coll.compare(zoneCode(a.e.vehicle),zoneCode(b.e.vehicle))||catRank(zoneCode(a.e.vehicle),a.e.category)-catRank(zoneCode(b.e.vehicle),b.e.category)||_coll.compare(a.e.family?.name||a.e.items[0].name,b.e.family?.name||b.e.items[0].name));
-}
-function openStatusList(kind,v,cls){
- const list=statusEntries(kind,v,cls),lab={g:'Conformes',o:'Dates courtes',r:'À traiter',n:'Facultatif'}[cls];
- $('#stEyebrow').textContent=(kind==='vsl'?'VSL / TAXI':'AMBULANCE')+' · '+v;$('#stTitle').innerHTML=`<i class="dot ${cls}"></i> ${lab} (${list.length})`;
- $('#stList').innerHTML=list.length?list.map(({e,s})=>{const t=e.family?.name||e.items[0].name,z=kind==='vsl'?e.category:zoneCode(e.vehicle)+' · '+e.category;
-  return `<div class="st-row"><div class="st-main"><b>${esc(t)}</b><br><small>${esc(z)} · Réel ${e.items.every(i=>i.actual==null)?'—':s.qty}${s.required?' / ARS '+s.required:''}${s.expiry?' · '+dateFR(s.expiry):''}</small><br><span class="pill ${badgeClass(s.status)}">${esc(s.status)}</span></div><div class="st-btns"><button type="button" class="small-btn" data-stedit="${esc(e.items[0].id)}">Ouvrir</button><button type="button" class="small-btn danger-outline" data-stflag="${esc(e.items[0].id)}">⚠️ Signaler</button></div></div>`}).join(''):'<div class="empty">Aucun matériel dans cette catégorie.</div>';
- $$('[data-stedit]').forEach(b=>b.onclick=()=>{$('#statusDialog').close();openEdit(b.dataset.stedit)});
- $$('[data-stflag]').forEach(b=>b.onclick=()=>{$('#statusDialog').close();openEdit(b.dataset.stflag);$('#itemNonOp').checked=true;$('#itemDefectRow').style.display='';$('#itemDefect').focus()});
- $('#statusDialog').showModal();
-}
-$('#stClose').onclick=()=>$('#statusDialog').close();
-function bindDots(root){root.querySelectorAll('[data-dk]').forEach(d=>d.onclick=e=>{e.preventDefault();e.stopPropagation();if(d.dataset.dkind&&d.dataset.dv)openStatusList(d.dataset.dkind,d.dataset.dv,d.dataset.dk)})}
-function buildVehBar(){
- const vf=$('#vehicleFilter'),names=invMode==='vsl'?vslNames():ambulanceNames(),sl=$('#vehBar').scrollLeft;
- $('#vehBar').innerHTML=names.map(n=>`<button type="button" class="veh-btn${vf.value===n?' active':''}${verifyInfo(invMode,n).due?' overdue':''}" data-veh="${esc(n)}"><span class="vname">${esc(n)}</span></button>`).join('')+`<button type="button" class="veh-btn add" id="vehAddBtn" aria-label="${invMode==='vsl'?'Ajouter un VSL / Taxi':'Ajouter une ambulance'}">＋</button>`;$('#vehAddBtn').onclick=()=>openVslVeh(null,invMode);
- $('#vehBar').querySelectorAll('[data-veh]').forEach(b=>b.onclick=()=>{vf.value=vf.value===b.dataset.veh?'Tous':b.dataset.veh;renderInventory()});
- $('#vehBar').scrollLeft=sl;
-}
-function buildZoneBar(){
- const z=$('#zoneFilter');$('#zoneBar').style.display=invMode==='vsl'?'none':'';
- $('#zoneBar').innerHTML=[['C','Cellule'],['SS','Sac de secours'],['T','Tiroirs']].map(([c,l])=>`<button type="button" class="zone-btn${z.value===c?' active':''}" data-zone="${c}">${l}</button>`).join('');
- $('#zoneBar').querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{z.value=z.value===b.dataset.zone?'Toutes':b.dataset.zone;buildZoneBar();renderInventory()});
-}
-function updateZoneFilter(){const z=$('#zoneFilter'),old=z.value;fillOpts(z,[['Toutes','Toutes'],...ZONE_LABELS]);z.value=['C','SS','T'].includes(old)?old:'Toutes'}
-function setMode(m){invMode=m;try{localStorage.setItem('inventaire-mode',m)}catch(e){}$('#searchInput').value='';$('#vehicleFilter').value='Tous';$('#zoneFilter').value='Toutes';initFilters();renderInventory()}
-$('#modeAmb').onclick=()=>setMode('amb');$('#modeVsl').onclick=()=>setMode('vsl');
-const tFleet=()=>!tSrc?'amb':(tSrc.kind==='item'?(isVsl(tSrc.obj)?'vsl':'amb'):$('#transferFleet').value);
-function updateTransferZones(){
- const v=$('#transferDestVehicle').value;
- if(tFleet()==='vsl'){fillSelect($('#transferDestZone'),[v||'']);$('#transferZoneRow').style.display='none'}
- else{$('#transferZoneRow').style.display='';const b=v||ambulanceNames()[0];fillOpts($('#transferDestZone'),ZONE_LABELS.map(([c,l])=>[b+' - '+c,l]))}
- if(tSrc)refreshTransferLines();
-}
-function fillTransferVehicles(){
- const f=tFleet(),names=f==='vsl'?vslNames():ambulanceNames(),excl=tSrc&&tSrc.kind==='item'?tSrc.obj.vehicle.split(' - ')[0]:null;
- fillSelect($('#transferDestVehicle'),names.filter(v=>v!==excl));
- $('#transferDestVehicle').parentElement.firstChild.textContent=f==='vsl'?'VSL / Taxi d’arrivée':'Ambulance d’arrivée';
- updateTransferZones();
-}
-function metrics(){
- const all=effectiveInventoryItems(),groups=makeEntities(state.items).filter(e=>e.family),present=all.reduce((n,i)=>n+Number(i.actual||0),0),short=all.filter(i=>!familyInfo(i)&&dateStatus(i)==='Date courte').length+groups.filter(e=>entitySummary(e.items,e.family,e.controlItems||[]).status==='Date courte').length,missing=all.filter(i=>!familyInfo(i)&&i.actual<i.required).length+groups.filter(e=>entitySummary(e.items,e.family,e.controlItems||[]).qty<e.family.required).length,defects=all.filter(i=>i.nonOperational).length,expired=all.filter(i=>!familyInfo(i)&&dateStatus(i)==='Périmé').length+groups.filter(e=>entitySummary(e.items,e.family,e.controlItems||[]).status==='Périmé').length;
- $('#summary').innerHTML=`<div class="metric"><strong>${all.length.toLocaleString('fr-FR')}</strong><span>Références matériel</span></div><div class="metric"><strong>${present.toLocaleString('fr-FR')}</strong><span>Unités présentes</span></div><div class="metric"><strong>${missing.toLocaleString('fr-FR')}</strong><span>Manquants</span></div><div class="metric"><strong>${(short+defects+expired).toLocaleString('fr-FR')}</strong><span>Alertes à traiter</span></div>`;
-}
-function familyChildren(parent,items){
- const f=familyParent(parent);if(!f)return [];
- return items.filter(x=>x.id!==parent.id&&x.vehicle===parent.vehicle&&variantName(x,f));
-}
-const _coll=new Intl.Collator('fr');
-const nameKey=n=>norm(n).replace(/[^a-z0-9]+/g,' ').trim();
-function makeEntities(items){
- const info=new Map(items.map(i=>[i.id,familyInfo(i)]));
- const sorted=[...items].sort((a,b)=>vehCmp(a.vehicle,b.vehicle)||_coll.compare(a.category,b.category)||_coll.compare(a.name,b.name));
- const groups=new Map(),order=[];
- for(const item of sorted){
-  const inf=info.get(item.id);
-  const key=inf?'F|'+item.vehicle+'|'+inf.family.kind:'N|'+item.vehicle+'|'+item.category+'|'+nameKey(item.name);
-  let g=groups.get(key);if(!g){g={inf,first:item,rows:[]};groups.set(key,g);order.push(g)}
-  g.rows.push(item);
- }
- const entities=[];
- for(const g of order){
-  if(g.inf){
-   const variants=g.rows.filter(x=>!info.get(x.id).control),controls=g.rows.filter(x=>info.get(x.id).control),stockRows=variants.length?variants:controls;
-   if(stockRows.length)entities.push({family:g.inf.family,items:stockRows,controlItems:controls,vehicle:g.first.vehicle,category:g.first.category});
-  }else entities.push({items:g.rows,vehicle:g.first.vehicle,category:g.first.category});
- }
- return entities;
-}
-function btns(i){return `<div class="item-actions"><button class="small-btn" data-edit="${esc(i.id)}">Modifier</button><button class="small-btn" data-transfer="${esc(i.id)}">Transférer</button></div>`}
-function itemMeta(i,opts={}){return `Réel <b>${i.actual==null?'—':(Number(i.actual)||0)}</b>${i.required?' / ARS '+i.required:''}${i.expiry?' · '+dateFR(i.expiry):(i.expiryRaw?' · '+esc(i.expiryRaw):'')}${i.nonOperational?' · Signaler':''}${i.location&&!opts.noLoc?' · '+esc(i.location):''}`}
-function itemLine(i,label,opts={}){
- return `<div class="variant-row">${btns(i)}<div class="variant-info">${label===false?'':`<strong>${esc(label||i.name)}</strong>`}<span>${itemMeta(i,opts)}</span>${i.defect?`<span class="defect-text">Défaut : ${esc(i.defect)}</span>`:''}</div></div>`;
-}
-const famIds=e=>e.items.map(i=>i.id).join(',');
-const famActions=e=>`<div class="fam-actions"><button type="button" class="small-btn" data-famedit="${famIds(e)}">Modifier</button><button type="button" class="small-btn" data-famtransfer="${famIds(e)}">Tout transférer</button></div>`;
-function familyRows(e){return familyVariants(e.family,e.items).map(v=>{const rows=e.items.filter(i=>variantName(i,e.family)===v);return rows.length?rows.map(i=>itemLine(i,v)).join(''):isVsl(e.items[0])?'':`<div class="variant-row"><div class="variant-info"><strong>${esc(v)}</strong><span>Réel 0 · aucun stock</span></div></div>`}).join('')+e.items.filter(i=>!variantName(i,e.family)).map(i=>itemLine(i,'Variante non renseignée')).join('')}
-const entBadge=e=>{const keys=e.family?['item:'+e.items[0].id+':'+e.family.kind]:e.items.map(i=>'item:'+i.id);for(const k of keys){const b=listBadge(k);if(b)return ' '+b}return ''};
-function entityCard(e){
- const s=entitySummary(e.items,e.family,e.controlItems||[]),title=e.family?.name||e.items[0].name,hidePill=isVsl(e.items[0])&&['Date absente','Conforme','À contrôler'].includes(s.status),pill=(hidePill?'':`<span class="pill ${badgeClass(s.status)}">${esc(s.status)}</span>`)+entBadge(e);
- if(!e.family&&e.items.length===1){const i=e.items[0];
-  return `<article class="item-card single${!isVsl(i)&&!s.required?' optional':''}">${btns(i)}<div class="entity-main"><div class="item-name">${esc(title)} ${pill}</div><div class="item-meta">${itemMeta(i)}</div>${i.defect?`<div class="item-meta defect-text">Défaut : ${esc(i.defect)}</div>`:''}</div></article>`}
- const details=e.family?familyRows(e):e.items.map((i,k)=>itemLine(i,i.location||('Ligne '+(k+1)),{noLoc:true})).join('');
- const meta=`Réel <b>${e.items.every(i=>i.actual==null)?'—':s.qty}</b>${s.required?' / ARS '+s.required:''}${s.expiry?' · '+dateFR(s.expiry):''}`;
- return `<article class="item-card${!isVsl(e.items[0])&&!s.required?' optional':''}"><details class="variant-details"><summary><span class="item-name">${esc(title)} ${pill}</span><span class="item-meta">${meta} · ${e.family?e.items.length+' variantes':e.items.length+' lignes'}</span></summary>${e.family?famActions(e):''}${details}</details></article>`;
-}
-
-function aggCard(a){
- const E=a.entities,S=E.map(e=>entitySummary(e.items,e.family,e.controlItems||[]));
- const qty=S.reduce((n,x)=>n+x.qty,0),req=S.reduce((n,x)=>n+(x.required||0),0),exp=S.map(x=>x.expiry).filter(Boolean).sort()[0]||null;
- const status=S.map(x=>x.status).sort((x,y)=>STATUS_ORDER.indexOf(x)-STATUS_ORDER.indexOf(y))[0];
- const base=e=>e.vehicle.split(' - ')[0];
- const chips=E.map((e,k)=>`<span class="amb-chip${S[k].qty?'':' zero'}">${esc(base(e))} <b>${S[k].qty}</b></span>`).join('');
- const rows=E.map(e=>e.family?`<div class="amb-title">${esc(base(e))}</div>${famActions(e)}${familyRows(e)}`:(e.items.length>1?`<div class="amb-title">${esc(base(e))}</div>`+e.items.map((i,k)=>itemLine(i,i.location||('Ligne '+(k+1)),{noLoc:true})).join(''):itemLine(e.items[0],base(e)))).join('');
- return `<article class="item-card${!req&&!E.some(e=>isVsl(e.items[0]))?' optional':''}"><details class="variant-details"><summary><span class="item-name">${esc(a.title)} <span class="pill ${badgeClass(status)}">${esc(status)}</span></span><span class="item-meta">Réel <b>${qty}</b>${req?' / ARS '+req:''}${exp?' · '+dateFR(exp):''}</span><span class="amb-chips">${chips}</span></summary>${rows}</details></article>`;
-}
-const ZONE_NAMES={C:'Cellule (C)',SS:'Sacs de secours (SS)','SS/C':'Sacs de secours / Cellule',T:'Tiroirs (T)'};
-const ZONE_ORDER=['C','SS','SS/C','T'];
-const CAT_ORDER={C:['Kit','Ventilation et aspiration','Oxygène','Protection et Hygiène','Immobilisation et sécurisation','Mobilisation','Appareil','Évacuation et Élimination'],SS:['Ventilation et aspiration','Canule de guedel','Oxygène','Protection et Hygiène','Hémorragies et plaies','Immobilisation','Accouchement','Appareil','Sacs pédiatrique'],T:['Tiroir 1','Tiroir 2','Tiroir 3','Tiroir 4']};
-const openCats=new Map(),catData=new Map();
-const zoneCode=v=>v.includes(' - ')?v.split(' - ').slice(1).join(' - ').trim():'';
-function catRank(zc,c){const k=(CAT_ORDER[zc==='SS/C'?'SS':zc]||[]).indexOf(c);if(k>=0)return k;if(/^Tiroir \d/.test(c))return 50+parseInt(c.slice(7));return c==='Autres'?99:90}
-let groupBy='fam';
-function buildGroupBar(){
- let bar=$('#groupBar');if(!bar){$('#inventoryList').insertAdjacentHTML('beforebegin','<div id="groupBar"></div>');bar=$('#groupBar')}
- bar.innerHTML=($('#vehicleFilter').value||'Tous')==='Tous'?'':[['fam','Par famille'],['loc','Par emplacement']].map(([k,l])=>`<button type="button" class="chip${groupBy===k?' active':''}" data-gb="${k}">${l}</button>`).join('');
- bar.querySelectorAll('[data-gb]').forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;renderInventory()});
-}
-function renderByLoc(){
- const vsl=invMode==='vsl',veh=$('#vehicleFilter').value,zone=$('#zoneFilter').value||'Toutes',q=$('#searchInput').value.trim().toLocaleLowerCase('fr');
- const items=(vsl?vslItems().filter(i=>i.vehicle===veh):ambItems().filter(i=>i.vehicle.startsWith(veh+' - ')&&(zone==='Toutes'||zoneCode(i.vehicle)===zone))).filter(i=>!q||(i.name+' '+i.category+' '+(i.location||'')).toLocaleLowerCase('fr').includes(q));
- const by=new Map();
- for(const e of makeEntities(items)){const loc=[...new Set(e.items.map(i=>i.location).filter(Boolean))].join(' / ')||'Sans emplacement',g=vsl?loc:(ZONE_NAMES[zoneCode(e.vehicle)]||zoneCode(e.vehicle))+' · '+loc;(by.get(g)||by.set(g,[]).get(g)).push(e)}
- $('#inventoryList').innerHTML=(vsl?vehInfoHtml(vslInfoOf(veh),'vsl'):ambInfoBlock(veh))+([...by].sort((a,b)=>_coll.compare(a[0],b[0])).map(([g,l])=>`<details class="cat-group" data-key="${esc('LOC||'+veh+'||'+g)}"${q||openCats.get('LOC||'+veh+'||'+g)?' open':''}><summary><span>${esc(g)}</span><span>${l.length}</span></summary>${l.map(entityCard).join('')}</details>`).join('')||'<div class="empty">Aucun matériel.</div>');
- bindVehInfo();$('#inventoryList').querySelectorAll('details.cat-group').forEach(d=>d.addEventListener('toggle',()=>openCats.set(d.dataset.key,d.open)));
- bindItemActions($('#inventoryList'));
-}
-function renderInventory(){
- buildVehBar();buildGroupBar();
- if(groupBy==='loc'&&($('#vehicleFilter').value||'Tous')!=='Tous'){renderByLoc();return}
-  if(invMode==='vsl'){renderVsl();return}
- const veh=$('#vehicleFilter').value||'Tous',zone=$('#zoneFilter').value||'Toutes',q=$('#searchInput').value.trim().toLocaleLowerCase('fr');
- const filtered=ambItems().filter(i=>(veh==='Tous'||i.vehicle.startsWith(veh+' - '))&&(zone==='Toutes'||zoneCode(i.vehicle)===zone)&&(!q||(i.name+' '+i.category+' '+i.location+' '+i.vehicle).toLocaleLowerCase('fr').includes(q)));
- const cmp=(a,b)=>a.localeCompare(b,'fr',{numeric:true});
- const entities=makeEntities(filtered).sort((a,b)=>{const za=zoneCode(a.vehicle),zb=zoneCode(b.vehicle);return cmp(a.vehicle.split(' - ')[0],b.vehicle.split(' - ')[0])||ZONE_ORDER.indexOf(za)-ZONE_ORDER.indexOf(zb)||catRank(za,a.category)-catRank(zb,b.category)||cmp(a.category,b.category)||cmp(a.family?.name||a.items[0].name,b.family?.name||b.items[0].name)});
- if(veh==='Tous'&&zone==='Toutes'){
-  const byZ=new Map();
-  for(const e of entities){const zc=zoneCode(e.vehicle),cm=byZ.get(zc)||byZ.set(zc,new Map()).get(zc),lm=cm.get(e.category)||cm.set(e.category,new Map()).get(e.category),k=e.family?'F'+e.family.kind:nameKey(e.items[0].name);
-   (lm.get(k)||lm.set(k,{title:e.family?.name||e.items[0].name,entities:[]}).get(k)).entities.push(e)}
-  catData.clear();let h2='';
-  for(const zc of [...byZ.keys()].sort((a,b)=>ZONE_ORDER.indexOf(a)-ZONE_ORDER.indexOf(b))){
-   const cm=byZ.get(zc);let total=0;cm.forEach(l=>total+=l.size);
-   h2+=`<div class="group-title zone-title"><span>${esc(ZONE_NAMES[zc]||zc)}</span><span>${total} matériel(s)</span></div>`;
-   for(const c of [...cm.keys()].sort((a,b)=>catRank(zc,a)-catRank(zc,b)||cmp(a,b))){
-    const list=[...cm.get(c).values()].sort((a,b)=>cmp(a.title,b.title)),key='ALL||'+zc+'||'+c,open=openCats.has(key)?openCats.get(key):(q!=='');catData.set(key,list);
-    h2+=`<details class="cat-group" data-key="${esc(key)}"${open?' open':''}>${sumHtml(c,list.length,'',zc)}${open?list.map(aggCard).join(''):''}</details>`;
+function formatHours(h){const mins=Math.round((Number(h)||0)*60),hours=Math.floor(mins/60),rest=mins%60;return rest?`${hours}h${String(rest).padStart(2,"0")}`:`${hours} h`}
+function dateKey(y,m,d){return `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`}
+function renderCalendar(){
+ const month=$("homeMonth").value,[y,m]=month.split("-").map(Number),first=new Date(y,m-1,1),lastOfMonth=new Date(y,m,0);
+ const monthName=first.toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+ if($("monthDisplay"))$("monthDisplay").textContent=monthName.charAt(0).toLocaleUpperCase("fr-FR")+monthName.slice(1);
+ if($("calendarTitle"))$("calendarTitle").textContent=monthName;
+ const start=new Date(first);start.setDate(start.getDate()-((first.getDay()+6)%7));
+ const end=new Date(lastOfMonth);end.setDate(end.getDate()+(6-((lastOfMonth.getDay()+6)%7)));
+ const isoNum=date=>Number(Core.isoWeek(isoLocal(date)).split("-S")[1]);
+ const weekdayNames=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+ let html='<div class="cal-weekday cal-week-heading">ISO</div>'+weekdayNames.map(x=>`<div class="cal-weekday">${x}</div>`).join("");
+ let weekCount=0;
+ for(let monday=new Date(start);monday<=end;monday.setDate(monday.getDate()+7)){
+   weekCount++;
+   const weekDates=Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setDate(d.getDate()+i);return isoLocal(d)});
+   const weekHours=weekDates.reduce((sum,date)=>{
+    const entry=data.days.find(x=>x.date===date),abs=absenceFor(date);
+    if(entry)return sum+((entry.status||"work")==="work"?dayHours(entry):0);
+    return sum+absenceHoursFor(date,abs);
+   },0);
+   html+=`<div class="cal-week-info"><b>S${String(isoNum(monday)).padStart(2,"0")}</b><small>${formatHours(weekHours)}</small></div>`;
+   for(const date of weekDates){
+     const d=new Date(date+"T12:00:00"),day=d.getDate(),inMonth=d.getMonth()===m-1;
+     const entry=data.days.find(x=>x.date===date),abs=absenceFor(date),status=entry?(entry.status||"work"):abs?(abs.type==="Congés payés"?"leave":"sick"):"none";
+     const hol=holidayFor(date),worked=!!entry&&(entry.status||"work")==="work",meal=entry?.meal||(entry?.plt>0?"PLT":entry?.pext>0?"Ext":"");
+     const absenceHours=!entry&&abs?absenceHoursFor(date,abs):0;
+     const details=entry?`${formatHours(dayHours(entry))}`:abs?(absenceHours?`${formatHours(absenceHours)} · ${abs.type}`:abs.type==="Arrêt maladie"&&new Date(date+"T12:00:00").getDay()!==0?`Carence · ${abs.type}`:abs.type):"";
+     const bits=[details,meal,hol?`${hol}${worked?" · travaillé":" · non travaillé"}`:""];
+     html+=`<div class="cal-cell ${status} ${inMonth?"":"outside-month"} ${date===today()?"today":""} ${hol?"holiday":""} ${date.endsWith("-05-01")?"mayday":""}" data-date="${date}" role="group" aria-label="${date}"><button type="button" class="cal-open" data-date="${date}" aria-label="Ouvrir la journée du ${day}"><b>${day}</b><small>${esc(bits.filter(Boolean).join(" · "))}</small></button>${entry?`<button type="button" class="cal-delete" data-delete="${esc(entry.id)}" aria-label="Supprimer la journée du ${day}">×</button>`:abs?`<button type="button" class="cal-delete" data-absence-delete="${esc(abs.id)}" aria-label="Supprimer l’absence du ${day}">×</button>`:""}</div>`;
    }
-  }
-  $('#inventoryList').innerHTML=ambInfoBlock(veh)+(h2||EMPTY_ADD);bindVehInfo();bindAddCat($('#inventoryList'));
-  $('#inventoryList').querySelectorAll('details.cat-group').forEach(d=>d.addEventListener('toggle',()=>{openCats.set(d.dataset.key,d.open);if(d.open&&!d.querySelector('.item-card')){d.insertAdjacentHTML('beforeend',(catData.get(d.dataset.key)||[]).map(aggCard).join(''));bindItemActions(d)}}));
-  bindItemActions($('#inventoryList'));return;
  }
- const zones=new Map();
- for(const e of entities){if(!zones.has(e.vehicle))zones.set(e.vehicle,new Map());const cats=zones.get(e.vehicle);if(!cats.has(e.category))cats.set(e.category,[]);cats.get(e.category).push(e)}
- catData.clear();let html='';
- for(const [zv,cats] of zones){
-  const [base]=zv.split(' - '),zc=zoneCode(zv),total=[...cats.values()].reduce((n,l)=>n+l.length,0);
-  html+=`<div class="group-title zone-title"><span>${esc(base)} · ${esc(ZONE_NAMES[zc]||zc)}</span><span>${total} matériel(s)</span></div>`;
-  for(const [c,list] of cats){
-   const key=zv+'||'+c,open=openCats.has(key)?openCats.get(key):(q!=='');catData.set(key,list);
-   html+=`<details class="cat-group" data-key="${esc(key)}"${open?' open':''}>${sumHtml(c,list.length,zv.split(' - ')[0],zoneCode(zv))}${open?list.map(entityCard).join(''):''}</details>`;
-  }
- }
- $('#inventoryList').innerHTML=ambInfoBlock(veh)+(html||EMPTY_ADD);bindVehInfo();bindAddCat($('#inventoryList'));
- $('#inventoryList').querySelectorAll('details.cat-group').forEach(d=>d.addEventListener('toggle',()=>{openCats.set(d.dataset.key,d.open);if(d.open&&!d.querySelector('.item-card')){d.insertAdjacentHTML('beforeend',(catData.get(d.dataset.key)||[]).map(entityCard).join(''));bindItemActions(d)}}));
- bindItemActions($('#inventoryList'));
+ $("calendarGrid").innerHTML=html;
+ $("calendarGrid").classList.toggle("five-weeks",weekCount===5);
+ $("calendarGrid").classList.toggle("six-weeks",weekCount===6);
 }
-const alertIndex=new Map();
-const LIST_LABEL={urgent:'Achat urgent',later:'En attente',hidden:'Alerte masquée'};
-const LIST_ICON={urgent:'🛒',later:'⏳',hidden:'🔕'};
-const keyOfItem=i=>'item:'+i.id+(i._fam?':'+i._fam:'');
-const shopOf=key=>(state.shopping||[]).find(x=>x.key===key);
-const listBadge=key=>{const e=shopOf(key);return e?`<span class="pill info list-badge">${LIST_ICON[e.list]} ${LIST_LABEL[e.list]}</span>`:''};
-const listBtn=key=>`<button class="small-btn" data-lk="${esc(key)}">Liste</button>`;
-function alertCard(i,tag){const key=keyOfItem(i);alertIndex.set(key,{key,name:displayItemName(i),vehicle:i.vehicle,src:isVsl(i)?'vsl':'amb',reason:tag,qty:Number(i.actual)||0,expiry:i.expiry||null,itemId:i.id});return `<article class="alert-card"><div class="item-top"><div><div class="item-name">${esc(displayItemName(i))}</div><div class="item-meta">${isVsl(i)?'VSL / Taxi':'Ambulance'} · ${esc(i.vehicle)} · ${esc(i.location||'Emplacement non renseigné')}<br>Présent : ${Number(i.actual)||0}${i.required?' / '+i.required+' requis':''} ${i.expiry?'· Péremption : '+dateFR(i.expiry):''}</div>${i.defect?`<div class="item-meta">Défaut : ${esc(i.defect)}</div>`:''}</div><div class="alert-btns"><button class="small-btn" data-edit="${esc(i.id)}">Ouvrir</button>${listBtn(key)}</div></div><span class="pill ${badgeClass(tag)}">${esc(tag)}</span> ${listBadge(key)}</article>`}
-
-function vslInfoOf(id){return (state.vslInfo||[]).find(v=>v.id===id)||{id}}
-const AMB_ADD='<div style="margin-top:12px"><button type="button" class="secondary" id="addAmbVehBtn">＋ Ajouter une ambulance</button></div>';
-const verifyDays=()=>Math.max(1,Number(state.settings&&state.settings.verifyDays)||30);
-function vehRec(kind,id){const list=kind==='vsl'?state.vslInfo:state.ambInfo;let r=list.find(v=>v.id===id);if(!r){r={id};list.push(r)}return r}
-function vehGroups(kind,v){const its=kind==='vsl'?vslItems().filter(i=>i.vehicle===v):ambItems().filter(i=>i.vehicle.split(' - ')[0]===v);return [...new Set(its.map(i=>kind==='vsl'?i.category:zoneCode(i.vehicle)+'|'+i.category))]}
-const chkMap=(kind,v)=>(state.vehChecks&&state.vehChecks[kind+':'+v])||{};
-const addMonths=(d,m)=>{const x=new Date(d);x.setMonth(x.getMonth()+m);return x};
-const DELAYS={'7d':['7 jours',d=>new Date(d.getTime()+7*864e5)],'15d':['15 jours',d=>new Date(d.getTime()+15*864e5)],'1m':['1 mois',d=>addMonths(d,1)],'3m':['3 mois',d=>addMonths(d,3)]};
-const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-function verifyInfo(kind,v){
- const rec=kind==='vsl'?vslInfoOf(v):ambInfoOf(v),groups=vehGroups(kind,v),m=chkMap(kind,v),done=groups.filter(g=>m[g]).length,last=rec.verifiedAt||null;
- const planned=new Date((rec.dueBase||'2027-01-01')+'T12:00:00'),deadline=planned;
- return {last,done,total:groups.length,due:groups.length>0&&todayLocal()>ymd(deadline),next:deadline,delay:rec.delay||null};
+function render(){const c=activeCycle(),r=compute(c);const baseHours=Math.max(0,r.totalHours-r.ot25Hours-r.ot50Hours);const outputs={homeBaseHours:baseHours.toFixed(2)+" h",homeGross:money(r.gross),homeHours:r.totalHours.toFixed(2)+" h",homeOt25:r.ot25Hours.toFixed(2)+" h",homeOt50:r.ot50Hours.toFixed(2)+" h",homeCount:c?`${c.name} · ${c.start} → ${c.end}`:"Aucun cycle sélectionné",simDeductions:"− "+money(r.totalDeductions),simReimburse:"+ "+money(r.reimbursement),simNet:money(r.net)};Object.entries(outputs).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=value});renderCalendar();renderCycles();const slip=data.slip||{};if($("slipNet")&&document.activeElement!==$("slipNet"))$("slipNet").value=slip.net??"";if($("slipGross")&&document.activeElement!==$("slipGross"))$("slipGross").value=slip.gross??"";if($("slipDeductions")&&document.activeElement!==$("slipDeductions"))$("slipDeductions").value=slip.deductions??""}
+function openEditor(d,date){
+ const abs=!d?absenceFor(date):null;editingId=d?.id||null;editingAbsenceId=abs?.id||null;
+ const status=d?.status|| (abs?({"Congés payés":"leave","Arrêt maladie":"sick","Arrêt de travail":"stop"}[abs.type]||"work"):"work");
+ $("editorTitle").textContent=editingId||editingAbsenceId?"Modifier la journée":"Nouvelle journée";
+ const fields={Date:"date",Start:"start",End:"end",Break:"break",Meal:"meal",Note:"note"};
+ const defaults={date:abs?.start||date||today(),start:"",end:"",break:"",meal:"",note:""};
+ Object.entries(fields).forEach(([suffix,key])=>$("f"+suffix).value=d?.[key]??defaults[key]);
+ $("fStart").value=String($("fStart").value||"").replace(/\D/g,"");$("fEnd").value=String($("fEnd").value||"").replace(/\D/g,"");
+ $("fStatus").value=status;
+ $("fGarde").value=Number(d?.as)>0?"AS":Number(d?.gpj)>0?"GPJ":"";
+ if(d&&!d.meal)$("fMeal").value=Number(d.plt)>0?"PLT":Number(d.pext)>0?"Ext":"";
+ $("fAbsenceEnd").value=abs?.end||date||today();
+ const cds=abs?.carenceDates||[];[1,2,3].forEach(i=>$("fCarence"+i).value=cds[i-1]||"");
+ updateDayAbsenceFields();bindClock("fStart");bindClock("fEnd");$("dayEditor").classList.remove("hidden");$("dayEditor").scrollIntoView({behavior:"smooth",block:"start"});
 }
-function dueClass(kind,v){
- if(!verifyInfo(kind,v).due)return '';
- const m=chkMap(kind,v),groups=vehGroups(kind,v),zone=g=>g.split('|')[0];
- const started=kind==='amb'&&[...new Set(groups.map(zone))].some(z=>groups.filter(g=>zone(g)===z).every(g=>m[g]));
- return started?' soon':' late';
-}
-function verifyHead(kind,v){const x=verifyInfo(kind,v);return x.total?`<span class="ico-item${dueClass(kind,v)}" title="Échéance de vérification" aria-label="Échéance de vérification${x.due?' dépassée':''}">📅 ${x.next.toLocaleDateString('fr-FR')}</span>`:''}
-const verifyLine=(kind,v)=>{const h=vehHealth(kind).get(v)||{g:0,o:0,r:0,n:0};return `<div class="health"><span class="hs" data-dk="g" data-dkind="${kind}" data-dv="${esc(v)}"><span class="hs-top"><i class="dot g blink"></i><b>${h.g}</b></span><span class="hs-lab">${h.g>1?'conformes':'conforme'}</span></span><span class="hs" data-dk="o" data-dkind="${kind}" data-dv="${esc(v)}"><span class="hs-top"><i class="dot o blink"></i><b>${h.o}</b></span><span class="hs-lab">${h.o>1?'dates courtes':'date courte'}</span></span><span class="hs" data-dk="n" data-dkind="${kind}" data-dv="${esc(v)}"><span class="hs-top"><i class="dot n"></i><b>${h.n}</b></span><span class="hs-lab">facultatif</span></span><span class="hs" data-dk="r" data-dkind="${kind}" data-dv="${esc(v)}"><span class="hs-top"><i class="dot r blink"></i><b>${h.r}</b></span><span class="hs-lab">à traiter</span></span></div>`};
-const verifyLineOld=(kind,v)=>{const x=verifyInfo(kind,v);return `<div>Vérification : ${x.last?dateFR(x.last.slice(0,10)):'jamais'} · familles vérifiées ${x.done}/${x.total} ${x.total?(x.due?'<span class="pill bad">À vérifier</span>':'<span class="pill good">À jour</span>'):''}${x.total?` <small>(échéance le ${x.next.toLocaleDateString('fr-FR')})</small>`:''}</div>`};
-const chkBtn=(kind,v,g)=>{const ok=!!chkMap(kind,v)[g];return `<button type="button" class="chk ${ok?'ok':'ko'}" data-chk="1" data-ck="${kind}" data-cv="${esc(v)}" data-cg="${esc(g)}" aria-label="${ok?'Famille vérifiée':'Famille non vérifiée'}">${ok?'✓':'✕'}</button>`};
-function toggleCheck(kind,v,g){
- const k=kind+':'+v;state.vehChecks[k]=state.vehChecks[k]||{};
- if(state.vehChecks[k][g])delete state.vehChecks[k][g];else state.vehChecks[k][g]=nowISO();
- const groups=vehGroups(kind,v);
- if(groups.length&&groups.every(x=>state.vehChecks[k][x])){const r=vehRec(kind,v);r.verifiedAt=nowISO();r.nagAt=null;r.delay=null;r.dueBase=ymd(new Date(Date.now()+verifyDays()*864e5));state.vehChecks[k]={};toast(`${v} entièrement vérifié : date mise à jour`)}
- save();
-}
-const addBtn=(veh,zone,cat)=>`<button type="button" class="add-cat" data-addcat="1" data-av="${esc(veh||'')}" data-az="${esc(zone||'')}" data-ac="${esc(cat||'')}" aria-label="Ajouter du matériel dans ${esc(cat||'')}">＋</button>`;
-const sumHtml=(c,n,veh,zone)=>`<summary><span>${esc(c)}</span><span class="sum-right"><span>${n}</span>${veh?chkBtn('amb',veh,zone+'|'+c):''}${addBtn(veh,zone,c)}</span></summary>`;
-function bindAddCat(root){root.querySelectorAll('[data-chk]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();toggleCheck(b.dataset.ck,b.dataset.cv,b.dataset.cg)});root.querySelectorAll('[data-addcat]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();openEdit(null,{vehicle:b.dataset.av,zone:b.dataset.az,category:b.dataset.ac})})}
-const EMPTY_ADD='<div class="empty">Aucun matériel pour ces filtres. <button type="button" class="small-btn" data-addcat="1" data-av="" data-az="" data-ac="">＋ Ajouter du matériel</button></div>';
-function ambInfoBlock(veh){
- if(veh!=='Tous')return vehInfoHtml(ambInfoOf(veh),'amb');
- return '';
- const rows=ambulanceNames().map(v=>{const inf=ambInfoOf(v);return `<div class="veh-row"><div><b>${esc(v)}</b>${inf.plate?' · '+esc(inf.plate):''}<br><small>${inf.tel?'Tél : '+esc(inf.tel)+' · ':''}CT : ${inf.ct?dateFR(inf.ct):'non renseigné'}</small></div><button type="button" class="small-btn" data-vehinfo="${esc(v)}" data-kind="amb">Modifier</button></div>`}).join('');
- return `<details class="cat-group veh-infos"><summary><span>Plaques, téléphones et contrôles techniques</span><span>${ambulanceNames().length}</span></summary>${rows}</details>`;
-}
-function ambInfoOf(id){return (state.ambInfo||[]).find(v=>v.id===id)||{id}}
-const vehInfoHtml=(inf,kind)=>`<div class="vsl-info"><div class="veh-head"><span><b>${esc(inf.id)}</b>${inf.plate?' · '+esc(inf.plate):''}</span></div><div class="veh-dates">${inf.tel?`<span class="ico-item" title="Téléphone" aria-label="Téléphone">📞 ${esc(inf.tel)}</span>`:''}<span class="ico-item${ctClass(inf.ct)}" title="Contrôle technique" aria-label="Contrôle technique">🔧 ${inf.ct?dateFR(inf.ct):'—'}</span>${verifyHead(kind,inf.id)}${inf.maj?` <span class="ico-item" title="Mise à jour">🔄 ${esc(inf.maj)}</span>`:''}</div>${verifyLine(kind,inf.id)}<div class="veh-btns"><button type="button" class="small-btn" data-vehinfo="${esc(inf.id)}" data-kind="${kind}">Modifier le véhicule</button><button type="button" class="small-btn danger-outline" data-vehdel="${esc(inf.id)}" data-kind="${kind}">Supprimer le véhicule</button><button type="button" class="small-btn" data-vdue="${esc(inf.id)}" data-kind="${kind}">Vérifier le véhicule</button></div></div>`
-const ctClass=ct=>{const st=ct?dateStatus({expiry:ct,sourceFlag:null}):'';return st==='Périmé'?' late':st==='Date courte'?' soon':''};
-function renderVsl(){
- const veh=$('#vehicleFilter').value||'Tous',q=$('#searchInput').value.trim().toLocaleLowerCase('fr');
- const filtered=vslItems().filter(i=>(veh==='Tous'||i.vehicle===veh)&&(!q||(i.name+' '+i.category).toLocaleLowerCase('fr').includes(q)));
- const byV=new Map();for(const e of makeEntities(filtered)){(byV.get(e.vehicle)||byV.set(e.vehicle,[]).get(e.vehicle)).push(e)}
- const rank=c=>{const k=state.vslGroups.indexOf(c);return k<0?999:k};
- let html='';
- for(const v of vslNames()){
-  if(veh!=='Tous'&&v!==veh)continue;const list=byV.get(v)||[];if(!list.length&&q)continue;
-  const inf=vslInfoOf(v),key='VSL||'+v,open=openCats.has(key)?openCats.get(key):(q!==''||veh!=='Tous'),cats=new Map();
-  list.sort((a,b)=>rank(a.category)-rank(b.category)||_coll.compare(a.family?.name||a.items[0].name,b.family?.name||b.items[0].name)).forEach(e=>(cats.get(e.category)||cats.set(e.category,[]).get(e.category)).push(e));
-  const info='';
-  html+=`<details class="cat-group" data-key="${esc(key)}"${open?' open':''}><summary><span>${esc(v)}${inf.plate?' · '+esc(inf.plate):''}</span><span>${list.length}</span></summary>${info}${[...cats].map(([c,l])=>`<div class="vsl-cat"><span>${esc(c)}</span><span class="sum-right">${chkBtn('vsl',v,c)}${addBtn(v,'',c)}</span></div>${l.map(entityCard).join('')}`).join('')||`<div class="empty">Aucun matériel. ${'<button type="button" class="small-btn" data-addcat="1" data-av="'+esc(v)+'" data-az="" data-ac="">＋ Ajouter du matériel</button>'}</div>`}</details>`;
- }
- $('#inventoryList').innerHTML=(veh!=='Tous'?vehInfoHtml(vslInfoOf(veh),'vsl'):'')+(html||'<div class="empty">Aucun matériel ne correspond à ces filtres.</div>'); 
- $('#inventoryList').querySelectorAll('details.cat-group').forEach(d=>d.addEventListener('toggle',()=>openCats.set(d.dataset.key,d.open)));
- bindItemActions($('#inventoryList'));
- bindVehInfo();
- bindAddCat($('#inventoryList'));
-}
-function deleteVehicle(id,kind){
- const its=(kind==='vsl'?vslItems():ambItems()).filter(i=>i.vehicle.split(' - ')[0]===id);
- if(!confirm(`Supprimer ${id}${its.length?` et ses ${its.length} ligne(s) de matériel`:''} ? Pensez à exporter une sauvegarde avant.`))return;
- const ids=new Set(its.map(i=>i.id));state.items=state.items.filter(i=>!ids.has(i.id));
- if(kind==='vsl')state.vslInfo=state.vslInfo.filter(v=>v.id!==id);else{state.ambInfo=state.ambInfo.filter(v=>v.id!==id);state.zones=state.zones.filter(z=>z.split(' - ')[0]!==id)}
- $('#vehicleFilter').value='Tous';save();initFilters();renderInventory();toast('Véhicule supprimé');
-}
-function bindVehInfo(){bindDots($('#inventoryList'));$('#inventoryList').querySelectorAll('[data-vehinfo]').forEach(b=>b.onclick=()=>openVslVeh(b.dataset.vehinfo,b.dataset.kind));$('#inventoryList').querySelectorAll('[data-vehdel]').forEach(b=>b.onclick=()=>deleteVehicle(b.dataset.vehdel,b.dataset.kind));const ab=$('#addAmbVehBtn');if(ab)ab.onclick=()=>openVslVeh(null,'amb')}
-function openVslVeh(id,kind='vsl'){
- const v=id?(kind==='vsl'?vslInfoOf(id):ambInfoOf(id)):{};$('#vslKind').value=kind;$('#vslDialog .eyebrow').textContent=kind==='vsl'?'VSL / TAXI':'AMBULANCE';$('#vslId').placeholder=kind==='vsl'?'Ex. : V6':'Ex. : A10';$('#vslTitle').textContent=id?`Modifier ${id}`:(kind==='vsl'?'Ajouter un VSL / Taxi':'Ajouter une ambulance');$('#vslOrig').value=id||'';
- $('#vslId').value=v.id||'';$('#vslId').disabled=!!id;$('#vslPlate').value=v.plate||'';$('#vslTel').value=v.tel||'';$('#vslCt').value=v.ct||'';$('#vslDialog').showModal();
-}
-$('#vslCancel').onclick=$('#vslClose').onclick=()=>$('#vslDialog').close();
-$('#vslSave').onclick=()=>{
- const kind=$('#vslKind').value,orig=$('#vslOrig').value,id=orig||$('#vslId').value.trim();if(!id){toast('Indiquez le nom du véhicule.');return}
- if(!orig&&[...vslNames(),...ambulanceNames()].some(n=>norm(n)===norm(id))){toast('Ce véhicule existe déjà.');return}
- const list=kind==='vsl'?state.vslInfo:state.ambInfo,rec={...((kind==='vsl'?vslInfoOf(orig):ambInfoOf(orig))||{}),id,plate:$('#vslPlate').value.trim(),tel:$('#vslTel').value.trim(),ct:$('#vslCt').value||''};
- if(!orig)rec.dueBase=ymd(new Date(Date.now()+verifyDays()*864e5));const k=list.findIndex(v=>v.id===id);if(k>=0)list[k]=rec;else list.push(rec);
- $('#vslDialog').close();save();initFilters();renderInventory();toast(kind==='vsl'?'VSL / Taxi enregistré':'Ambulance enregistrée');
-};
-
-let alertSrc='amb',alertType='r';
-const ALERT_CATS=[['g','Conformes'],['o','Dates courtes'],['n','Facultatif'],['r','À traiter'],['s','⚠️ Signaler']];
-const ALERT_SRC=[['amb','Ambulance'],['vsl','VSL / Taxi'],['mag','Magasin']];
-// chaque entrée : [matériel, statut, catégorie g/o/r]
-function alertEntries(src){
- if(src==='mag')return state.magasin.map(m=>{const st=m.qty===0?'Rupture':magStatus(m);return [m,st,st==='Rupture'?'r':stClass(st)]});
- const out=[],add=(i,st)=>{const c=st==='Signaler'?'s':stClass(st);if(c)out.push([i,st,c])};
- for(const e of makeEntities(src==='vsl'?vslItems():ambItems())){
-  const flagged=e.items.filter(i=>i.nonOperational);
-  if(!e.family)e.items.forEach(i=>add(i,itemStatus(i)));
-  else if(flagged.length)flagged.forEach(i=>add(i,'Signaler'));
-  else{const x=entitySummary(e.items,e.family,e.controlItems||[]);add({...e.items[0],_fam:e.family.kind,name:e.family.name,actual:x.qty,required:x.required,vehicle:e.vehicle,expiry:x.expiry},x.status)}
- }
- return out;
-}
-function magAlertCard(m,tag){const key='mag:'+m.id;alertIndex.set(key,{key,name:m.name,vehicle:m.place,src:'mag',reason:tag,qty:m.qty==null?null:m.qty,expiry:m.expiry||null,itemId:m.id});return `<article class="alert-card"><div class="item-top"><div><div class="item-name">${esc(m.name)}</div><div class="item-meta">Magasin · ${esc(m.place)}<br>Qté : ${m.qty==null?'—':m.qty}${m.expiryRaw?' · Péremption : '+esc(m.expiryRaw):''}</div></div><div class="alert-btns"><button class="small-btn" data-magedit="${esc(m.id)}">Ouvrir</button>${listBtn(key)}</div></div><span class="pill ${tag==='Rupture'?'bad':badgeClass(tag)}">${esc(tag)}</span> ${listBadge(key)}</article>`}
-let alertView='alerts';
-const SRC_LABEL={amb:'Ambulance',vsl:'VSL / Taxi',mag:'Magasin'};
-function renderAlerts(){
- alertIndex.clear();
- const hidden=new Set((state.shopping||[]).filter(x=>x.list==='hidden').map(x=>x.key));
- const S={};for(const [k] of ALERT_SRC)S[k]=alertEntries(k).filter(([i])=>!hidden.has(k==='mag'?'mag:'+i.id:keyOfItem(i)));
- const chip=(attr,val,label,n,on)=>`<button type="button" class="chip${on?' active':''}" data-${attr}="${val}">${label} <b>${n}</b></button>`;
- const L=l=>(state.shopping||[]).filter(x=>x.list===l).length;
- const cat=([k,l])=>chip('atype',k,k==='s'?l:`<i class="dot ${k}"></i> ${l}`,S[alertSrc].filter(x=>x[2]===k).length,alertView==='alerts'&&alertType===k);
- const block=(title,...rows)=>`<div class="f-title">${title}</div>${rows.map(r=>`<div class="f-row">${r.join('')}</div>`).join('')}`;
- const top=block('Lieux',ALERT_SRC.map(([k,l])=>chip('asrc',k,l,S[k].filter(x=>x[2]==='r'||x[2]==='s').length,alertView==='alerts'&&alertSrc===k)))
-  +block('État',ALERT_CATS.slice(0,3).map(cat),ALERT_CATS.slice(3).map(cat))
-  +block('Liste',[['urgent','🛒 Urgent'],['later','⏳ En attente'],['hidden','🔕 Masquer']].map(([k,l])=>chip('aview',k,l,L(k),alertView===k)));
- $('#alertFilters').innerHTML=top;
- $('#alertFilters').querySelectorAll('[data-aview]').forEach(b=>b.onclick=()=>{alertView=b.dataset.aview;renderAlerts()});
- $('#alertFilters').querySelectorAll('[data-asrc]').forEach(b=>b.onclick=()=>{alertView='alerts';alertSrc=b.dataset.asrc;renderAlerts()});
- $('#alertFilters').querySelectorAll('[data-atype]').forEach(b=>b.onclick=()=>{alertView='alerts';alertType=b.dataset.atype;renderAlerts()});
- if(alertView!=='alerts'){
-  const list=(state.shopping||[]).filter(x=>x.list===alertView).sort((a,b)=>a.since.localeCompare(b.since));
-  const old=x=>(Date.now()-new Date(x.since))/864e5>=30;
-  $('#alertGroups').innerHTML=`<div class="group-title"><span>${LIST_ICON[alertView]} ${alertView==='urgent'?'À acheter d’urgence':alertView==='later'?'À acheter plus tard':'Alertes masquées'}</span><span>${list.length}</span></div>`+(list.length?list.map(x=>`<article class="alert-card"><div class="item-top"><div><div class="item-name">${esc(x.name)}</div><div class="item-meta">${SRC_LABEL[x.src]} · ${esc(x.vehicle)}${x.qty==null?'':' · Qté : '+x.qty}${x.expiry?' · Péremption : '+dateFR(x.expiry):''}<br>Motif : ${esc(x.reason)} · Dans la liste depuis le ${new Date(x.since).toLocaleDateString('fr-FR')}</div></div><div class="alert-btns">${listBtn(x.key)}</div></div>${alertView==='later'&&old(x)?'<span class="pill warn">Plus d’un mois</span>':''}</article>`).join(''):'<div class="empty">Aucun matériel dans cette liste.</div>');
-  $('#alertGroups').querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>openListDialog(b.dataset.lk));
-  if(list.length&&alertView!=='hidden'){
-   const title=alertView==='urgent'?'À acheter d’urgence':'À acheter plus tard';
-   const lines=list.map(x=>`- ${x.name} (${SRC_LABEL[x.src]} · ${x.vehicle})${x.qty==null?'':' · Qté : '+x.qty} · ${x.reason}`);
-   $('#alertGroups').insertAdjacentHTML('afterbegin','<div class="list-tools"><button type="button" class="secondary" id="printList">🖨️ Imprimer</button><button type="button" class="secondary" id="shareList">📤 Partager</button></div>');
-   $('#printList').onclick=()=>{$('#printArea')?.remove();document.body.insertAdjacentHTML('beforeend',`<div id="printArea"><h2>${title}</h2><p>${new Date().toLocaleDateString('fr-FR')}</p>${lines.map(l=>'<p>'+esc(l.slice(2))+'</p>').join('')}</div>`);window.print()};
-   $('#shareList').onclick=async()=>{const text=title+' ('+new Date().toLocaleDateString('fr-FR')+')\n\n'+lines.join('\n');
-    if(navigator.share){try{await navigator.share({title,text});return}catch(e){if(e.name==='AbortError')return}}
-    location.href='mailto:?subject='+encodeURIComponent(title)+'&body='+encodeURIComponent(text)};
-  }
-  return;
- }
- const by=new Map();
- for(const [i,st,c] of S[alertSrc]){if(c!==alertType)continue;const g=alertSrc==='mag'?i.place:i.vehicle.split(' - ')[0];(by.get(g)||by.set(g,[]).get(g)).push([i,st])}
- $('#alertGroups').innerHTML=[...by].sort((a,b)=>_coll.compare(a[0],b[0])).map(([g,list])=>`<details class="cat-group"${by.size===1?' open':''}><summary><span>${esc(g)}</span><span>${list.length}</span></summary>${list.map(([i,st])=>alertSrc==='mag'?magAlertCard(i,st):alertCard(i,st)).join('')}</details>`).join('')||'<div class="empty">Aucun élément.</div>';
- bindItemActions($('#alertGroups'));
- $('#alertGroups').querySelectorAll('[data-magedit]').forEach(b=>b.onclick=()=>openMag(b.dataset.magedit));
- $('#alertGroups').querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>openListDialog(b.dataset.lk));
-}
-let listKey=null,listSnap=null;
-function openListDialog(key){
- const cur=shopOf(key);listKey=key;listSnap=cur||alertIndex.get(key);if(!listSnap)return;
- $('#listTitle').textContent=listSnap.name;
- $('#listInfo').textContent=`${SRC_LABEL[listSnap.src]} · ${listSnap.vehicle} · ${listSnap.reason}${cur?' — actuellement : '+LIST_LABEL[cur.list]:''}`;
- $$('.list-opt').forEach(b=>b.classList.toggle('primary',!!cur&&cur.list===b.dataset.list));
- $('#listRemove').style.display=cur?'':'none';$('#listDialog').showModal();
-}
-$$('.list-opt').forEach(b=>b.onclick=()=>{
- if(!listSnap)return;const l=b.dataset.list,cur=shopOf(listKey);
- if(cur){if(cur.list!==l){cur.list=l;cur.since=nowISO();cur.lastNotified=null}}
- else state.shopping.push({id:uid(),key:listKey,list:l,since:nowISO(),lastNotified:null,name:listSnap.name,vehicle:listSnap.vehicle,src:listSnap.src,reason:listSnap.reason,qty:listSnap.qty,expiry:listSnap.expiry});
- $('#listDialog').close();save();toast(l==='hidden'?'Alerte masquée : visible dans la liste « Masquées »':'Ajouté à la liste : '+LIST_LABEL[l]);
+function closeEditor(){$("dayEditor").classList.add("hidden");editingId=null;editingAbsenceId=null}
+$("closeEditor").addEventListener("click",closeEditor);$("cancelDay").addEventListener("click",closeEditor);
+function updateCarenceSummary(){const dates=[1,2,3].map(i=>$("fCarence"+i).value).filter(Boolean).sort();$("carenceSelectedSummary").textContent=dates.length?"Jours de carence sélectionnés : "+dates.map(d=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR")).join(" · "):"Aucun jour de carence sélectionné."}
+function updateDayAbsenceFields(){const st=$("fStatus").value,isAbs=["leave","sick","stop"].includes(st),isWork=st==="work";$("fDateLabel").textContent=isAbs?"Date de début":"Date";$("dayAbsenceFields").classList.toggle("hidden",!isAbs);$("dayCarenceFields").classList.toggle("hidden",st!=="sick");$("dayStartField").classList.toggle("hidden",!isWork);$("dayEndField").classList.toggle("hidden",!isWork);$("dayWorkFields").classList.toggle("hidden",!isWork);$("fAbsenceEnd").required=isAbs;[1,2,3].forEach(i=>{const el=$("fCarence"+i);el.required=false;el.min=$("fDate").value||"";el.max=$("fAbsenceEnd").value||""});updateCarenceSummary()}
+$("fStatus").addEventListener("change",updateDayAbsenceFields);$("fDate").addEventListener("change",updateDayAbsenceFields);$("fAbsenceEnd").addEventListener("change",updateDayAbsenceFields);[1,2,3].forEach(i=>$("fCarence"+i).addEventListener("change",updateCarenceSummary));
+$("calendarGrid").addEventListener("click",e=>{
+ const del=e.target.closest("[data-delete]");if(del){e.stopPropagation();const id=del.dataset.delete;if(confirm("Supprimer cette journée ?")){data.days=data.days.filter(x=>x.id!==id);persist()}return}
+ const delAbs=e.target.closest("[data-absence-delete]");if(delAbs){e.stopPropagation();const id=delAbs.dataset.absenceDelete;if(confirm("Supprimer cette absence ?")){data.absences=data.absences.filter(x=>x.id!==id);persist()}return}
+ const cell=e.target.closest("[data-date]");if(cell){const date=cell.dataset.date,d=data.days.find(x=>x.date===date);openEditor(d,date)}
 });
-$('#listRemove').onclick=()=>{state.shopping=state.shopping.filter(x=>x.key!==listKey);$('#listDialog').close();save();toast('Retiré des listes')};
-$('#listClose').onclick=()=>$('#listDialog').close();
-/* rappel flottant : liste « En attente » depuis plus d'un mois, puis tous les 15 jours */
-function floatHost(){let h=document.getElementById('floatHost');if(!h){h=document.createElement('div');h.id='floatHost';document.body.appendChild(h)}return h}
-function checkVerify(){
- if(!state||!state.settings||document.getElementById('verifyBox'))return;
- const now=Date.now(),due=[];
- for(const [kind,names] of [['amb',ambulanceNames()],['vsl',vslNames()]])for(const v of names){const x=verifyInfo(kind,v);if(!x.due)continue;const rec=kind==='vsl'?vslInfoOf(v):ambInfoOf(v);if(rec.nagAt&&(now-new Date(rec.nagAt))<864e5)continue;due.push({kind,v,x})}
- if(!due.length)return;
- const box=document.createElement('div');box.id='verifyBox';box.className='reminder';
- box.innerHTML=`<div><b>✓ Vérification à faire</b><br>${esc(due.slice(0,4).map(d=>d.v+' ('+('échéance dépassée : '+d.x.next.toLocaleDateString('fr-FR'))+')').join(', '))}${due.length>4?'…':''}</div><div class="reminder-btns"><button type="button" class="small-btn" id="verView">Voir</button><button type="button" class="small-btn" id="verLater">Plus tard</button></div>`;
- floatHost().appendChild(box);
- $('#verLater').onclick=()=>{due.forEach(d=>{vehRec(d.kind,d.v).nagAt=nowISO()});box.remove();save()};
- $('#verView').onclick=()=>{const d=due[0];box.remove();setMode(d.kind);$('#vehicleFilter').value=d.v;buildVehBar();activateTab('inventory');renderInventory()};
-}
-function checkReminder(){
- if(!state||!Array.isArray(state.shopping)||document.getElementById('reminderBox'))return;
- const now=Date.now(),due=state.shopping.filter(x=>x.list==='later'&&(now-new Date(x.since))/864e5>=30&&(!x.lastNotified||(now-new Date(x.lastNotified))/864e5>=15));
- if(!due.length)return;
- const box=document.createElement('div');box.id='reminderBox';box.className='reminder';
- box.innerHTML=`<div><b>⏳ Achats en attente</b><br>${due.length} matériel(s) attendent depuis plus d’un mois : ${esc(due.slice(0,3).map(x=>x.name).join(', '))}${due.length>3?'…':''}</div><div class="reminder-btns"><button type="button" class="small-btn" id="remView">Voir la liste</button><button type="button" class="small-btn" id="remOk">OK</button></div>`;
-floatHost().appendChild(box);
- const done=()=>{due.forEach(x=>{x.lastNotified=nowISO()});box.remove();save()};
- $('#remOk').onclick=done;$('#remView').onclick=()=>{done();alertView='later';activateTab('alerts')};
-}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkReminder();checkVerify()}});setInterval(()=>{checkReminder();checkVerify()},36e5);
-const seedMag=()=>(seed.magasin||[]).map(x=>({...x}));
-const magPlaces=()=>{if(!Array.isArray(state.magPlaces))state.magPlaces=[...(seed.magasinPlaces||[])];state.magasin.forEach(m=>{if(m.place&&!state.magPlaces.includes(m.place))state.magPlaces.push(m.place)});return state.magPlaces};
-function parseMagDates(txt){
- const ds=[];for(let t of String(txt||'').split('+')){t=t.trim();let m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\??$/);
-  if(m){let y=+m[3];if(y<100)y+=2000;const d=new Date(y,+m[2]-1,+m[1]);if(!isNaN(d))ds.push(d);continue}
-  m=t.match(/^(\d{1,2})\/(\d{2,4})$/);if(m&&+m[1]>=1&&+m[1]<=12){let y=+m[2];if(y<100)y+=2000;ds.push(new Date(y,+m[1]-1,1))}}
- if(!ds.length)return null;const d=new Date(Math.min(...ds));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')
-}
-function magStatus(m){if(m.qty===0)return 'Rupture';if(m.expiry){const s=dateStatus({expiry:m.expiry,sourceFlag:null});if(s==='Périmé'||s==='Date courte')return s;return Number(m.qty)>0?'Conforme':null}return Number(m.qty)>0?'Conforme':null}
-function magCard(m){
- const st=magStatus(m),pill=st?`<span class="pill ${st==='Rupture'?'bad':badgeClass(st)}">${esc(st)}</span>`:'';
- const meta=[m.qty==null?null:`Qté <b>${m.qty}</b>`,m.unit!=null?'/u '+m.unit:null,m.expiryRaw?esc(m.expiryRaw):null].filter(Boolean).join(' · ');
- return `<article class="item-card single"><div class="entity-main"><div class="item-name">${esc(m.name)} ${pill}</div><div class="item-meta">${meta||'—'}</div></div><div class="item-actions"><button class="small-btn" data-magedit="${esc(m.id)}">Modifier</button><button class="small-btn" data-magtransfer="${esc(m.id)}">Transférer</button></div></article>`;
-}
-function renderMagasin(){
- const q=$('#magasinSearch').value.trim().toLocaleLowerCase('fr');
- const list=state.magasin.filter(m=>!q||(m.name+' '+m.place).toLocaleLowerCase('fr').includes(q));
- const by=new Map();for(const p of magPlaces())by.set(p,[]);list.forEach(m=>{if(!by.has(m.place))by.set(m.place,[]);by.get(m.place).push(m)});
- let html='';for(const [p,l] of by){if(!l.length&&q)continue;const key='MAG||'+p,open=openCats.has(key)?openCats.get(key):(q!=='');
-  html+=`<details class="cat-group" data-key="${esc(key)}"${open?' open':''}><summary><span>${esc(p)}</span><span class="sum-right"><span>${l.length}</span><button type="button" class="add-cat" data-addmag="${esc(p)}" aria-label="Ajouter du matériel dans ${esc(p)}">＋</button></span></summary>${l.map(magCard).join('')}</details>`}
- $('#magasinList').innerHTML=html||'<div class="empty">Aucun matériel ne correspond à cette recherche.</div>';
- $('#magasinList').querySelectorAll('details.cat-group').forEach(d=>d.addEventListener('toggle',()=>openCats.set(d.dataset.key,d.open)));
- $('#magasinList').querySelectorAll('[data-magedit]').forEach(b=>b.onclick=()=>openMag(b.dataset.magedit));
- $('#magasinList').querySelectorAll('[data-addmag]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();openMag(null,{place:b.dataset.addmag})});
- $('#magasinList').querySelectorAll('[data-magtransfer]').forEach(b=>b.onclick=()=>openMagTransfer(b.dataset.magtransfer));
-}
-let magDateInit='';
-function openMag(id=null,pre=null){
- const m=id?state.magasin.find(x=>x.id===id):null;
- $('#magTitle').textContent=m?'Modifier le matériel du magasin':'Ajouter au magasin';$('#magId').value=m?.id||'';
- $('#magPlace').innerHTML=magPlaces().map(p=>`<option>${esc(p)}</option>`).join('');
- $('#magName').value=m?.name||'';$('#magPlace').value=m?.place||magPlaces()[0];$('#magUnit').value=m?.unit??'';$('#magQty').value=m?.qty??'';magDateInit=m?.expiry||'';$('#magDate').value=magDateInit;
- $('#magDelete').style.display=m?'inline-block':'none';
- if(!m&&pre&&pre.place){$('#magPlace').value=pre.place;$('#magTitle').textContent='Ajouter · '+pre.place}
- $('#magPlaceRow').style.display=(!m&&pre&&pre.place)?'none':'';$('#magasinDialog').showModal();
-}
-$('#addMagBtn').onclick=()=>openMag();$('#magCancel').onclick=$('#magClose').onclick=()=>$('#magasinDialog').close();
-$('#magSave').onclick=()=>{
- const name=$('#magName').value.trim();if(!name){toast('Indiquez une désignation.');return}
- const id=$('#magId').value,old=state.magasin.find(x=>x.id===id),num=v=>v===''?null:Math.max(0,Number(v)||0),dv=$('#magDate').value,same=!!old&&dv===magDateInit,raw=same?(old.expiryRaw||''):(dv?dateFR(dv):'');
- const m={...(old||{}),id:id||uid(),name,place:$('#magPlace').value,unit:num($('#magUnit').value),qty:num($('#magQty').value),expiryRaw:raw,expiry:same?(old.expiry||null):(dv||null),note:undefined};delete m.note;
- if(old){const c=[];if((old.qty==null?null:Number(old.qty))!==(m.qty==null?null:Number(m.qty)))c.push({field:'Quantité',from:old.qty==null?'—':String(old.qty),to:m.qty==null?'—':String(m.qty)});if((old.expiryRaw||'')!==(m.expiryRaw||''))c.push({field:'Date de péremption',from:old.expiryRaw||'aucune',to:m.expiryRaw||'aucune'});logChange('mag',m.name,m.place,'',c)}
- if(old)state.magasin[state.magasin.indexOf(old)]=m;else state.magasin.push(m);
- $('#magasinDialog').close();save();toast(old?'Matériel modifié':'Matériel ajouté');
-};
-$('#magDelete').onclick=()=>{const id=$('#magId').value;if(id&&confirm('Supprimer cette ligne du magasin ?')){state.magasin=state.magasin.filter(x=>x.id!==id);$('#magasinDialog').close();save();toast('Ligne supprimée')}};
-const fmtD=x=>x?dateFR(x):'aucune';
-function logChange(kind,name,where,category,changes){
- if(!changes.length)return;
- state.history.push({id:uid(),timestamp:nowISO(),type:'change',name,where,category:category||'',fleet:kind,changes});
-}
-function itemChanges(o,n){
- const c=[],q=v=>v==null?'—':(Number(v)||0);
- if(q(o.actual)!==q(n.actual))c.push({field:'Quantité réelle',from:String(q(o.actual)),to:String(q(n.actual))});
- if((Number(o.required)||0)!==(Number(n.required)||0))c.push({field:'Quantité ARS',from:String(Number(o.required)||0),to:String(Number(n.required)||0)});
- if((o.expiry||null)!==(n.expiry||null))c.push({field:'Date de péremption',from:fmtD(o.expiry),to:fmtD(n.expiry)});
- return c;
-}
-let histFilter='all',histType='all';
-const FLEET_LABEL={amb:'Ambulance',vsl:'VSL / Taxi',mag:'Magasin'};
-const histKinds=x=>({from:x.fleetFrom||(x.fromVehicle==='Magasin'?'mag':'amb'),to:x.fleetTo||'amb'});
-function renderHistory(){
- const all=[...state.history].sort((a,b)=>b.timestamp.localeCompare(a.timestamp));
- const isChg=x=>x.type==='change';
- const inK=(x,k)=>{if(isChg(x))return x.fleet===k;const t=histKinds(x);return t.from===k||t.to===k};
- const byType=all.filter(x=>histType==='all'||(histType==='change'?isChg(x):!isChg(x)));
- const chip=(attr,val,label,n,on)=>`<button type="button" class="chip${on?' active':''}" data-${attr}="${val}">${label} <b>${n}</b></button>`;
- $('#historyFilters').innerHTML=`<div class="chip-row"><span class="chip-label">Type</span>${chip('ht','all','Tout',all.length,histType==='all')}${chip('ht','transfer','Transferts',all.filter(x=>!isChg(x)).length,histType==='transfer')}${chip('ht','change','Modifications',all.filter(isChg).length,histType==='change')}</div><div class="chip-row"><span class="chip-label">Concerne</span>${chip('hf','all','Tous',byType.length,histFilter==='all')}${['amb','vsl','mag'].map(k=>chip('hf',k,FLEET_LABEL[k],byType.filter(x=>inK(x,k)).length,histFilter===k)).join('')}</div>`;
- $('#historyFilters').querySelectorAll('[data-hf]').forEach(b=>b.onclick=()=>{histFilter=b.dataset.hf;renderHistory()});
- $('#historyFilters').querySelectorAll('[data-ht]').forEach(b=>b.onclick=()=>{histType=b.dataset.ht;renderHistory()});
- const h=histFilter==='all'?byType:byType.filter(x=>inK(x,histFilter));
- const side=(k,v,loc)=>k==='mag'?`<span><em class="tag mag">Magasin</em><small>${loc?' · '+esc(loc):''}</small></span>`:`<span><em class="tag ${k}">${FLEET_LABEL[k]}</em> ${esc(v)}<small>${loc?' · '+esc(loc):''}</small></span>`;
- const del=x=>`<button class="danger-outline small-btn" data-delete-history="${esc(x.id)}">Supprimer</button>`;
- const card=x=>{
-  if(isChg(x))return `<article class="history-card"><div class="item-top"><div><div class="item-name"><em class="tag ${x.fleet}">${FLEET_LABEL[x.fleet]||''}</em> ${esc(x.name)} <span class="pill warn">Modification</span></div><div class="item-meta">${new Date(x.timestamp).toLocaleString('fr-FR')}${x.where?' · '+esc(x.where):''}</div></div>${del(x)}</div>${x.changes.map(c=>`<div class="change-line"><span>${esc(c.field)}</span><b>${esc(c.from)}</b><i>→</i><b>${esc(c.to)}</b></div>`).join('')}</article>`;
-  const t=histKinds(x);
-  return `<article class="history-card"><div class="item-top"><div><div class="item-name">${esc(x.name)} <span class="pill info">× ${x.quantity}</span> <span class="pill info">Transfert</span></div><div class="item-meta">${new Date(x.timestamp).toLocaleString('fr-FR')}</div></div>${del(x)}</div><div class="history-route">${side(t.from,x.fromVehicle,x.fromLocation)}<b>→</b>${side(t.to,x.toVehicle,x.toLocation)}</div><div class="item-meta">${esc(x.category||'Sans catégorie')}${x.variant?' · Variante : '+esc(x.variant):''}${x.expiry?' · Péremption '+(x.dateChanged===true?'modifiée : ':'conservée : ')+dateFR(x.expiry):''}${x.merged?' · Ajouté à une ligne existante':''}</div></article>`};
- $('#historyList').innerHTML=h.length?h.map(card).join(''):'<div class="empty">Aucun mouvement enregistré pour le moment.</div>';
- $$('[data-delete-history]').forEach(b=>b.onclick=()=>{if(confirm('Supprimer cette ligne de l’historique ? Le mouvement déjà effectué ne sera pas annulé.')){state.history=state.history.filter(x=>x.id!==b.dataset.deleteHistory);save();toast('Entrée d’historique supprimée')}});
-}
-function render(){const a=document.querySelector('.panel.active')?.id||'inventory';({inventory:renderInventory,alerts:renderAlerts,magasin:renderMagasin,history:renderHistory}[a]||renderInventory)()}
-function famItems(ids){const set=new Set(ids.split(','));return state.items.filter(i=>set.has(i.id))}
-let feItems=[],ftItems=[];
-function openFamEdit(ids){
- feItems=famItems(ids);if(!feItems.length)return;const fam=familyInfo(feItems[0]).family;
- $('#famEditTitle').textContent=fam.name+' · '+feItems[0].vehicle;
- $('#famEditRows').innerHTML=feItems.map(i=>`<div class="fam-edit-row"><span class="fe-name">${esc(variantName(i,fam)||i.name)}</span><label>ARS<input type="number" min="0" step="1" data-fid="${esc(i.id)}" value="${Number(i.required)||0}"></label><small>Réel ${i.actual==null?'—':(Number(i.actual)||0)}</small></div>`).join('');
- $('#famEditDialog').showModal();
-}
-$('#famEditSave').onclick=()=>{
- let n=0;$$('#famEditRows [data-fid]').forEach(inp=>{const it=state.items.find(x=>x.id===inp.dataset.fid);if(!it)return;const v=Math.max(0,Math.floor(Number(inp.value)||0));
-  if(v!==(Number(it.required)||0)){const old={...it};it.required=v;logChange(isVsl(it)?'vsl':'amb',it.name,it.vehicle,it.category,itemChanges(old,it));n++}});
- $('#famEditDialog').close();save();toast(n?'Quantités ARS modifiées':'Aucun changement');
-};
-$('#famEditCancel').onclick=$('#famEditClose').onclick=()=>$('#famEditDialog').close();
-function openFamTransfer(ids){
- ftItems=famItems(ids).filter(i=>Number(i.actual)>0);if(!ftItems.length){toast('Aucune quantité à transférer.');return}
- const first=ftItems[0],fam=familyInfo(first).family,fleet=isVsl(first)?'vsl':'amb',src=first.vehicle.split(' - ')[0];
- $('#ftTitle').textContent=fam.name+' · '+first.vehicle;
- $('#ftInfo').textContent=ftItems.map(i=>(variantName(i,fam)||i.name)+' : '+i.actual).join(' · ');
- fillSelect($('#ftVeh'),(fleet==='vsl'?vslNames():ambulanceNames()).filter(v=>v!==src));
- $('#ftVehLabel').firstChild.textContent=fleet==='vsl'?'VSL / Taxi d’arrivée':'Ambulance d’arrivée';
- $('#ftZoneRow').style.display=fleet==='vsl'?'none':'';
- fillOpts($('#ftZone'),ZONE_LABELS);$('#ftZone').value=zoneCode(first.vehicle);
- $('#famTransferDialog').showModal();
-}
-$('#ftGo').onclick=()=>{
- if(!ftItems.length)return;const first=ftItems[0],fam=familyInfo(first).family,fleet=isVsl(first)?'vsl':'amb',toV=$('#ftVeh').value;if(!toV){toast('Choisissez un véhicule.');return}
- const toZone=fleet==='vsl'?toV:toV+' - '+$('#ftZone').value;let moved=0;
- for(const src of ftItems){const q=Number(src.actual)||0;if(q<1)continue;const variant=variantName(src,fam)||'';
-  const dest=state.items.find(i=>i.vehicle===toZone&&i.id!==src.id&&familyInfo(i)?.family===fam&&(variantName(i,fam)||'')===variant&&!familyInfo(i).control);
-  if(dest){dest.actual=(Number(dest.actual)||0)+q;dest.expiry=earliest(dest.expiry,src.expiry)}
-  else state.items.push({...src,id:uid(),vehicle:toZone,required:0,actual:q,location:''});
-  src.actual=0;
-  state.history.push({id:uid(),timestamp:nowISO(),name:fam.name,variant,category:src.category,quantity:q,fromVehicle:src.vehicle,toVehicle:toZone,fromLocation:src.location||'',toLocation:dest?(dest.location||''):'',expiry:src.expiry||null,dateChanged:false,merged:!!dest,fleetFrom:fleet,fleetTo:fleet});moved+=q}
- if(fleet==='amb'&&!state.zones.includes(toZone))state.zones.push(toZone);
- $('#famTransferDialog').close();ftItems=[];save();initFilters();toast(moved+' unité(s) transférée(s)');
-};
-$('#ftCancel').onclick=$('#ftClose').onclick=()=>$('#famTransferDialog').close();
-function bindItemActions(root){root.querySelectorAll('[data-famedit]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();openFamEdit(b.dataset.famedit)});root.querySelectorAll('[data-famtransfer]').forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();openFamTransfer(b.dataset.famtransfer)});root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));root.querySelectorAll('[data-transfer]').forEach(b=>b.onclick=()=>openTransfer(b.dataset.transfer))}
-function activateTab(tab){$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$$('.panel').forEach(p=>p.classList.toggle('active',p.id===tab));render()}
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2300)}
-const todayLocal=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const canonName=n=>/^gants d['’]inter.*chir/i.test(String(n||'').trim())?"Gants d'intervention chirurgicale":n;
-function fixNames(){state.items.forEach(i=>{i.name=canonName(i.name)});(state.magasin||[]).forEach(i=>{i.name=canonName(i.name)})}
-function dropZone(z){state.items=state.items.filter(i=>i.vehicle!==z);state.zones=state.zones.filter(x=>x!==z)}
-function ensureCats(){
- if(!state.vslSeeded){if(seed.vsl){state.items.push(...seed.vsl.items.map(x=>({...x})));state.vslInfo=seed.vsl.vehicles.map(x=>({...x}));state.vslGroups=[...seed.vsl.groups]}state.vslSeeded=true}
- if(!Array.isArray(state.ambInfo))state.ambInfo=[];if(!Array.isArray(state.shopping))state.shopping=[];
- if(!state.noteV){state.items.forEach(i=>{delete i.note});(state.magasin||[]).forEach(m=>{if(m.note&&/^Tailles/.test(m.note))m.name=m.name+' — '+m.note.replace(/^Tailles\s*:\s*/,'');delete m.note});state.noteV=true}
- if(!state.verifyV3){[...(state.ambInfo||[]),...(state.vslInfo||[])].forEach(r=>{r.delay=null});state.verifyV3=true}
- if(!state.verifyV2){[['amb',ambulanceNames()],['vsl',vslNames()]].forEach(([k,ns])=>ns.forEach(n=>{const r=vehRec(k,n);r.dueBase='2027-01-01';r.delay=null;delete r.verifiedAt;delete r.nagAt}));state.vehChecks={};state.verifyV2=true}
- [['amb',ambulanceNames()],['vsl',vslNames()]].forEach(([k,ns])=>ns.forEach(n=>{const r=vehRec(k,n);if(!r.dueBase)r.dueBase='2027-01-01'}));if(!state.settings)state.settings={verifyDays:30};if(!state.vehChecks)state.vehChecks={};if(!state.verifyStart)state.verifyStart=nowISO();if(!Array.isArray(state.vslInfo))state.vslInfo=[];if(!Array.isArray(state.vslGroups))state.vslGroups=['Matériel','Autres'];
- vslItems().forEach(i=>{if(i.category&&!state.vslGroups.includes(i.category))state.vslGroups.splice(Math.max(0,state.vslGroups.indexOf('Autres')),0,i.category)});
- if(!Array.isArray(state.magasin))state.magasin=seedMag();
- magPlaces();
- if(!Array.isArray(state.categories)||!state.categories.length){
-  const out=[];const add=c=>{c=String(c||'').trim();if(c&&!out.some(x=>norm(x)===norm(c)))out.push(c)};
-  CAT_ORDER.C.forEach(add);CAT_ORDER.SS.forEach(add);ambItems().forEach(i=>add(i.category));
-  state.categories=[...out.filter(c=>c!=='Autres'),'Autres'];
+$("saveDay").onclick=()=>{
+ const date=$("fDate").value;if(!date){alert("Choisis une date.");return}
+ const status=$("fStatus").value;
+ if(["leave","sick","stop"].includes(status)){
+  const end=$("fAbsenceEnd").value;if(!end||end<date){alert("Vérifie la date de fin de l’absence.");return}
+  let carenceDates=[];if(status==="sick"){carenceDates=[1,2,3].map(i=>$("fCarence"+i).value).filter(Boolean);if(carenceDates.some(d=>d<date||d>end)||new Set(carenceDates).size!==carenceDates.length){alert("Vérifie les dates de carence : elles doivent être différentes et comprises dans la période de l’arrêt.");return}}
+  const type=status==="leave"?"Congés payés":status==="sick"?"Arrêt maladie":"Arrêt de travail";
+  const a={id:editingAbsenceId||String(Date.now()),type,start:date,end,...(status==="sick"?{carenceDates}:{})};
+  if(editingAbsenceId)data.absences=data.absences.map(x=>x.id===editingAbsenceId?a:x);else data.absences.push(a);
+  if(editingId)data.days=data.days.filter(x=>x.id!==editingId);
+  closeEditor();persist();return;
  }
- ambItems().forEach(i=>{if(i.category&&!state.categories.includes(i.category))state.categories.splice(Math.max(0,state.categories.indexOf('Autres')),0,i.category)});
- [state.categories,state.vslGroups].forEach(l=>{if(!l.includes('Autres'))l.push('Autres')});
- if(!state.catV2){[...CAT_ORDER.C,...CAT_ORDER.SS,...CAT_ORDER.T].forEach(c=>insertCat(state.categories,c));state.catV2=true}
-}
-function catsForZone(zc){
- const base=CAT_ORDER[zc]||[],all=new Set([...CAT_ORDER.C,...CAT_ORDER.SS,...CAT_ORDER.T]);
- const list=base.filter(c=>state.categories.includes(c));
- state.categories.forEach(c=>{if(!all.has(c)&&c!=='Autres'&&!list.includes(c))list.push(c)});
- if(zc!=='T'&&state.categories.includes('Autres'))list.push('Autres');
- return list;
-}
-function fillCategorySelect(current,fleet='amb'){
- const list=fleet==='vsl'?[...state.vslGroups]:catsForZone($('#itemZone').value||'C');if(current&&!list.includes(current))list.push(current);
- $('#itemCategory').innerHTML=list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
- $('#itemCategory').value=current||list[0];
-}
-const allCatNames=()=>{const o=[];[...state.categories,...state.vslGroups].forEach(c=>{if(c!=='Autres'&&!o.includes(c))o.push(c)});return [...o,'Autres']};
-const catCount=(c,f)=>(f==='vsl'?vslItems():ambItems()).filter(i=>i.category===c).length;
-function insertCat(list,c){if(!list.includes(c))list.splice(Math.max(0,list.indexOf('Autres')),0,c)}
-let catView='all';
-function renderCats(){
- renderMagCats();
- $('#catView').innerHTML=[['all','Toutes'],['amb','Ambulance'],['vsl','VSL / Taxi']].map(([k,l])=>`<button type="button" class="chip${catView===k?' active':''}" data-cv2="${k}">${l}</button>`).join('');
- $('#catView').querySelectorAll('[data-cv2]').forEach(b=>b.onclick=()=>{catView=b.dataset.cv2;renderCats()});
- $('#catList').innerHTML=allCatNames().filter(c=>catView==='all'||c==='Autres'||(catView==='amb'?state.categories:state.vslGroups).includes(c)).map(c=>{const a=state.categories.includes(c),v=state.vslGroups.includes(c),fix=c==='Autres';
-  return `<div class="cat-row2"><div class="cat-name">${esc(c)} <small>(${catCount(c,'amb')} amb. · ${catCount(c,'vsl')} VSL)</small></div><div class="cat-actions"><button type="button" class="chip${a?' active':''}"${fix?' disabled':` data-togcat="amb" data-c="${esc(c)}"`}>Ambulance</button><button type="button" class="chip${v?' active':''}"${fix?' disabled':` data-togcat="vsl" data-c="${esc(c)}"`}>VSL / Taxi</button>${fix?'':`<button type="button" class="small-btn" data-rencat="${esc(c)}">Renommer</button><button type="button" class="small-btn danger-outline" data-delcat="${esc(c)}">Supprimer</button>`}</div></div>`}).join('');
- $$('[data-togcat]').forEach(b=>b.onclick=()=>{const c=b.dataset.c,f=b.dataset.togcat,list=f==='vsl'?state.vslGroups:state.categories;
-  if(list.includes(c)){const k=catCount(c,f);if(k&&!confirm(`Retirer « ${c} » des ${f==='vsl'?'VSL / Taxi':'ambulances'} ? Les ${k} ligne(s) seront déplacées dans « Autres ».`))return;
-   (f==='vsl'?vslItems():ambItems()).forEach(i=>{if(i.category===c)i.category='Autres'});list.splice(list.indexOf(c),1)}
-  else insertCat(list,c);
-  save();renderCats()});
- $$('[data-rencat]').forEach(b=>b.onclick=()=>{const c=b.dataset.rencat,v=(prompt('Nouveau nom de la catégorie :',c)||'').trim();if(!v||v===c)return;
-  if(allCatNames().some(x=>x!==c&&norm(x)===norm(v))){toast('Cette catégorie existe déjà.');return}
-  [state.categories,state.vslGroups].forEach(l=>{const k=l.indexOf(c);if(k>=0)l[k]=v});
-  state.items.forEach(i=>{if(i.category===c)i.category=v});save();renderCats();toast('Catégorie renommée')});
- $$('[data-delcat]').forEach(b=>b.onclick=()=>{const c=b.dataset.delcat,k=catCount(c,'amb')+catCount(c,'vsl');
-  if(!confirm(k?`Supprimer « ${c} » ? Les ${k} ligne(s) de matériel seront déplacées dans « Autres ».`:`Supprimer la catégorie « ${c} » ?`))return;
-  state.items.forEach(i=>{if(i.category===c)i.category='Autres'});state.categories=state.categories.filter(x=>x!==c);state.vslGroups=state.vslGroups.filter(x=>x!==c);save();renderCats();toast('Catégorie supprimée')});
-}
-let nameTouched=false;
-function syncVariantUI(){
- const f=FAMILY.find(x=>x.kind===$('#itemFamily').value);
- $('#itemVariant').disabled=!f;if(!f)$('#itemVariant').value='';
- const used=f?familyVariants(f,state.items.filter(i=>familyInfo(i)?.family===f)):[];
- $('#variantList').innerHTML=used.map(v=>`<option value="${esc(v)}">`).join('');
- if(f&&!nameTouched)$('#itemName').value=f.name+($('#itemVariant').value.trim()?' '+$('#itemVariant').value.trim():'');
-}
-function renderMagCats(){
- const n=c=>state.magasin.filter(m=>m.place===c).length;
- $('#magCatList').innerHTML=magPlaces().map(c=>`<div class="cat-row"><span>${esc(c)} <small>(${n(c)})</small></span>${c==='Autres'?'':`<button type="button" class="small-btn" data-delmagcat="${esc(c)}">Supprimer</button>`}</div>`).join('');
- $$('[data-delmagcat]').forEach(b=>b.onclick=()=>{const c=b.dataset.delmagcat,k=n(c);
-  if(!confirm(k?`Supprimer « ${c} » ? Les ${k} ligne(s) du magasin seront déplacées dans « Autres ».`:`Supprimer la catégorie « ${c} » ?`))return;
-  if(k&&!state.magPlaces.includes('Autres'))state.magPlaces.push('Autres');
-  state.magasin.forEach(m=>{if(m.place===c)m.place='Autres'});state.magPlaces=state.magPlaces.filter(x=>x!==c);save();renderCats();toast('Catégorie supprimée')});
-}
-$('#addItemBtn').onclick=()=>openEdit(null,{});
-$('#itemNonOp').addEventListener('change',()=>{$('#itemDefectRow').style.display=$('#itemNonOp').checked?'':'none'});
-function syncVehicle(){$('#itemVehicle').value=$('#itemDialog').dataset.fleet==='vsl'?$('#itemVeh').value:$('#itemVeh').value+' - '+$('#itemZone').value}
-function openEdit(id=null,pre=null){
- const i=id?state.items.find(x=>x.id===id):null,fleet=i?(isVsl(i)?'vsl':'amb'):invMode;
- $('#itemDialog').dataset.fleet=fleet;
- {const names=fleet==='vsl'?vslNames():ambulanceNames(),[vv,zz]=i?i.vehicle.split(' - '):[pre?.vehicle||($('#vehicleFilter').value!=='Tous'?$('#vehicleFilter').value:names[0]),pre?.zone||($('#zoneFilter').value!=='Toutes'?$('#zoneFilter').value:'C')];
-  fillSelect($('#itemVeh'),names);$('#itemVeh').value=names.includes(vv)?vv:names[0];fillOpts($('#itemZone'),ZONE_LABELS);$('#itemZone').value=['C','SS','T'].includes(zz)?zz:'C';$('#itemZoneRow').style.display=fleet==='vsl'?'none':'';}$('#dialogTitle').textContent=i?'Modifier le matériel':'Ajouter du matériel';$('#editId').value=i?.id||'';
- $('#itemName').value=i?.name||'';fillCategorySelect(i?.category||pre?.category||'',fleet);{const x=i?familyInfo(i):null;$('#itemFamily').value=x?x.family.kind:'';$('#itemVariant').value=x?.variant||'';nameTouched=!!i;syncVariantUI()}$('#itemRequired').value=i?.required??0;$('#itemActual').value=i?.actual??0;$('#itemExpiry').value=i?.expiry||'';$('#itemLocation').value=i?.location||'';$('#itemNonOp').checked=!!i?.nonOperational;$('#itemDefect').value=i?.defect||'';$('#itemReported').value=i?.reportedAt||'';
- $('#deleteItemBtn').style.display=i?'inline-block':'none';
- const ctx=!i&&pre?pre:{};
- $('#itemVehRow').style.display=ctx.vehicle?'none':'';
- $('#itemZoneRow').style.display=(fleet==='vsl'||ctx.zone)?'none':'';
- $('#itemCatRow').style.display=ctx.category?'none':'';
- if(ctx.category)$('#itemExpiry').parentElement.insertAdjacentElement('afterend',$('#itemLocRow'));else $('#itemCatRow').insertAdjacentElement('afterend',$('#itemLocRow'));
- $('#itemDefectRow').style.display=$('#itemNonOp').checked?'':'none';
- $('#itemMore').open=!!(i&&familyInfo(i));
- $('#dialogTitle').textContent=i?'Modifier le matériel':(ctx.category?'Ajouter · '+ctx.category:'Ajouter du matériel');
- $('#itemDialog').showModal();
-}
-let tSrc=null;
-const earliest=(a,b)=>a&&b?(a<b?a:b):(a||b||null);
-function tInfo(){const o=tSrc.obj;return tSrc.kind==='item'?{name:o.name,avail:Number(o.actual)||0,expiry:o.expiry||null,loc:o.location||'',from:o.vehicle}:{name:o.name,avail:Number(o.qty)||0,expiry:o.expiry||null,loc:o.place,from:'Magasin'}}
-const tMoved=()=>$('#transferDateChanged').checked?($('#transferNewDate').value||null):tInfo().expiry;
-function refreshTransferLines(){
- const zone=$('#transferDestZone').value,s=tInfo();
- const lines=state.items.filter(i=>i.vehicle===zone).sort((x,y)=>_coll.compare(x.category,y.category)||_coll.compare(x.name,y.name));
- const sv=tSrc.kind==='item'?(FAMILY.map(f=>variantName(tSrc.obj,f)).find(Boolean)||''):'';
- const match=lines.find(i=>nameKey(i.name)===nameKey(s.name)&&(!sv||(FAMILY.map(f=>variantName(i,f)).find(Boolean)||'')===sv));
- $('#transferDestLine').innerHTML='<option value="">➕ Nouvelle ligne</option>'+lines.map(i=>`<option value="${esc(i.id)}">${esc(i.name)} · ${esc(i.category)} · réel ${i.actual}</option>`).join('');
- $('#transferDestLine').value=match?match.id:'';
- const other=state.items.find(i=>isVsl(i)===(tFleet()==='vsl')&&nameKey(i.name)===nameKey(s.name));
- const cats=tFleet()==='vsl'?state.vslGroups:catsForZone(zoneCode($('#transferDestZone').value)||'C');$('#transferCategory').innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join('');$('#transferCategory').value=other&&cats.includes(other.category)?other.category:'Autres';
- updateTransferUI();
-}
-function updateTransferUI(){
- if(!tSrc)return;const s=tInfo(),dest=state.items.find(i=>i.id===$('#transferDestLine').value),qty=Number($('#transferQtyModal').value)||0,mv=tMoved(),merge=$('#transferMerge').value==='merge';
- $('#transferMergeRow').style.display=dest?'':'none';$('#transferLocRow').style.display=(dest&&merge)?'none':'';
- $('#transferCatRow').style.display=(!dest&&tSrc.kind==='mag')?'':'none';
- $('#transferNewDateRow').style.display=$('#transferDateChanged').checked?'':'none';
- const dv=x=>x?dateFR(x):'sans date';let t='';
- if(dest){t=`Déjà présent dans cette zone : ${dest.actual} (péremption : ${dv(dest.expiry)}). `;
-  t+=merge?`Après transfert : ${dest.actual+qty}, péremption retenue : ${dv(earliest(dest.expiry,mv))} (la plus proche).`:`Une ligne séparée de ${qty} sera créée (péremption : ${dv(mv)}).`}
- else t=`Pas encore présent dans cette zone : une nouvelle ligne de ${qty} sera créée (péremption : ${dv(mv)}).`;
- $('#transferInfo').textContent=t;
-}
-function startTransfer(kind,obj){
- tSrc={kind,obj};const s=tInfo();
- $('#transferFleetRow').style.display=kind==='mag'?'':'none';if(kind==='mag')$('#transferFleet').value='amb';
- $('#transferMaterialLabel').textContent=`${s.name} · ${s.from} · ${s.loc||'Emplacement non renseigné'} · Disponible : ${s.avail}`;
- $('#transferQtyModal').value=1;$('#transferQtyModal').max=s.avail;$('#transferDestLocation').value=kind==='item'?s.loc:'';
- $('#transferDateChanged').checked=false;$('#transferNewDate').value=s.expiry||'';$('#transferMerge').value='merge';
- fillTransferVehicles();$('#transferDialog').showModal();
-}
-function openTransfer(id){
- const i=state.items.find(x=>x.id===id);if(!i||!(Number(i.actual)>=1)){toast('Aucune quantité disponible à transférer.');return}
- startTransfer('item',i);
-}
-function openMagTransfer(id){
- const m=state.magasin.find(x=>x.id===id);if(!m||!(Number(m.qty)>0)){toast('Aucune quantité disponible à transférer.');return}
- startTransfer('mag',m);
-}
-
-$('#itemForm').addEventListener('submit',e=>{
- if(e.submitter?.value==='cancel')return;
- e.preventDefault();syncVehicle();const id=$('#editId').value,old=state.items.find(x=>x.id===id);
- const item={...(old||{}),id:id||uid(),name:canonName($('#itemName').value.trim()),vehicle:$('#itemVehicle').value,category:$('#itemCategory').value||'Autres',required:Math.max(0,Number($('#itemRequired').value)||0),actual:Math.max(0,Number($('#itemActual').value)||0),expiry:$('#itemExpiry').value||null,location:$('#itemLocation').value.trim(),nonOperational:$('#itemNonOp').checked,defect:$('#itemDefect').value.trim(),reportedAt:$('#itemNonOp').checked?(old?.reportedAt||todayLocal()):'',sourceFlag:null};
- {const f=FAMILY.find(x=>x.kind===$('#itemFamily').value);if(f){item.variantOf=f.kind;item.variant=$('#itemVariant').value.trim()}else{delete item.variantOf;delete item.variant}}
- if($('#itemDialog').dataset.fleet==='vsl')item.fleet='vsl';else{delete item.fleet;if(!state.zones.includes(item.vehicle))state.zones.push(item.vehicle)}
- delete item.note;
- if(old)logChange(isVsl(item)?'vsl':'amb',item.name,item.vehicle+(item.location?' · '+item.location:''),item.category,itemChanges(old,item));
- if(old)state.items[state.items.indexOf(old)]=item;else state.items.push(item);
- $('#itemDialog').close();save();initFilters();toast(old?'Matériel modifié':'Matériel ajouté');
-});
-$('#deleteItemBtn').onclick=()=>{const id=$('#editId').value;if(id&&confirm('Supprimer définitivement cette ligne de matériel ?')){state.items=state.items.filter(i=>i.id!==id);$('#itemDialog').close();save();initFilters();toast('Matériel supprimé')}};
-$('#transferDestVehicle').onchange=updateTransferZones;$('#transferFleet').onchange=fillTransferVehicles;
-['#transferDestLine','#transferMerge','#transferDateChanged','#transferNewDate','#transferQtyModal'].forEach(q=>{$(q).addEventListener('input',updateTransferUI);$(q).addEventListener('change',updateTransferUI)});
-$('#transferDestZone').onchange=refreshTransferLines;
-$('#transferFormModal').onsubmit=e=>{
- e.preventDefault();if(!tSrc)return;const s=tInfo(),qty=Number($('#transferQtyModal').value),toZone=$('#transferDestZone').value;
- if(!Number.isInteger(qty)||qty<1||qty>s.avail){toast('Vérifie la quantité à transférer.');return}
- if(!toZone||(tSrc.kind==='item'&&toZone.split(' - ')[0]===tSrc.obj.vehicle.split(' - ')[0])){toast('Choisis un autre véhicule.');return}
- const dateChanged=$('#transferDateChanged').checked,mv=tMoved();
- if(dateChanged&&!mv){toast('Indique la nouvelle date de péremption.');return}
- const dest=state.items.find(i=>i.id===$('#transferDestLine').value),merge=!!dest&&$('#transferMerge').value==='merge',destLocation=$('#transferDestLocation').value.trim();
- let finalLoc=destLocation,category;
- if(merge){dest.actual=(Number(dest.actual)||0)+qty;dest.expiry=earliest(dest.expiry,mv);dest.sourceFlag=null;finalLoc=dest.location||'';category=dest.category}
- else{
-  const src=tSrc.obj;category=dest?dest.category:(tSrc.kind==='item'?src.category:($('#transferCategory').value||'Autres'));
-  const base=tSrc.kind==='item'?{...src,variantOf:src.variantOf,variant:src.variant}:{name:canonName(src.name)};if(tFleet()==='vsl')base.fleet='vsl';else delete base.fleet;
-  state.items.push({...base,id:uid(),vehicle:toZone,category,required:0,actual:qty,expiry:mv,expiryRaw:'',sourceFlag:null,location:destLocation,nonOperational:false,defect:'',reportedAt:''});
- }
- const src=tSrc.obj,variant=tSrc.kind==='item'?(FAMILY.map(f=>variantName(src,f)).find(Boolean)||''):'';
- if(tSrc.kind==='item')src.actual-=qty;else src.qty-=qty;
- state.history.push({id:uid(),timestamp:nowISO(),name:tSrc.kind==='item'?(familyParent(src)?.name||src.name):src.name,variant,category,quantity:qty,fromVehicle:s.from,toVehicle:toZone,fromLocation:s.loc,toLocation:finalLoc,expiry:mv||null,dateChanged:dateChanged,merged:merge,fleetFrom:tSrc.kind==='item'?(isVsl(src)?'vsl':'amb'):'mag',fleetTo:tFleet()});
- $('#transferDialog').close();tSrc=null;save();initFilters();toast('Transfert enregistré et ajouté à l’historique');
+ const start=parseClock($("fStart").value),end=parseClock($("fEnd").value),brk=val("fBreak");if(status==="work"&&(!start||!end)){alert("Saisis des horaires valides, par exemple 0730 et 1830.");return}
+ const tte=status==="work"?Core.hoursFromTimes(start,end,brk):0,excess=Math.max(0,tte-12),meal=status==="work"?$("fMeal").value:"",garde=status==="work"?$("fGarde").value:"",holiday=!!holidayFor(date),weekday=new Date(date+"T12:00:00").getDay(),dimfer=status==="work"&&(weekday===0||holiday)?1:0,majHjf=status==="work"&&holiday?tte:0;
+ const d={id:editingId||String(Date.now()),date,status,start,end,break:brk,tte,jf:holiday?(status==="work"?"X":1):0,plt:meal==="PLT"?1:0,pext:meal==="Ext"?1:0,meal,as:garde==="AS"?1:0,gpj:garde==="GPJ"?1:0,dimfer,majHjf,dep12:Math.round(excess*4),cpj:0,note:status==="work"?$("fNote").value:""};
+ if(editingId)data.days=data.days.map(x=>x.id===editingId?d:x);else data.days.push(d);
+ closeEditor();persist();
 };
-$('#vehicleFilter').onchange=()=>{updateZoneFilter();renderInventory()};$('#zoneFilter').onchange=renderInventory;$('#searchInput').oninput=renderInventory;$('#magasinSearch').oninput=renderMagasin;
-$$('.tab').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab));
-$('#clearHistoryBtn').onclick=()=>{if(confirm('Effacer tout l’historique des transferts ? Les transferts déjà effectués ne seront pas annulés.')){state.history=[];save();toast('Historique effacé')}};
-$('#exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify({...state,backupCreatedAt:nowISO(),formatVersion:2},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='sauvegarde-inventaire-ambulance-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);toast('Sauvegarde téléchargée')};
-$('#importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.items)||!Array.isArray(d.history))throw new Error('format');if(confirm('Remplacer les données actuelles par cette sauvegarde ?')){state={items:d.items,zones:d.zones||seed.zones,history:d.history,categories:d.categories||null,magPlaces:Array.isArray(d.magPlaces)?d.magPlaces:null,magasin:Array.isArray(d.magasin)?d.magasin:null,vslInfo:Array.isArray(d.vslInfo)?d.vslInfo:null,vslGroups:Array.isArray(d.vslGroups)?d.vslGroups:null,vslSeeded:!!d.vslSeeded,ambInfo:Array.isArray(d.ambInfo)?d.ambInfo:null,shopping:Array.isArray(d.shopping)?d.shopping:null,settings:d.settings&&typeof d.settings==='object'?d.settings:null,vehChecks:d.vehChecks&&typeof d.vehChecks==='object'?d.vehChecks:null,verifyStart:d.verifyStart||null,verifyV2:!!d.verifyV2,verifyV3:!!d.verifyV3,noteV:!!d.noteV,catV2:!!d.catV2};dropZone('A3 - SS/C');fixNames();ensureCats();save();initFilters();toast('Sauvegarde restaurée')}}catch(err){toast('Fichier de sauvegarde invalide.')}e.target.value=''};
-$('#resetBtn').onclick=()=>{if(confirm('Réinitialiser l’application avec les données du fichier Excel ? Toutes les modifications et l’historique seront perdus.')){state={items:seed.items.map(x=>({...x})),zones:[...seed.zones],history:[]};ensureCats();save();initFilters();toast('Inventaire initial restauré')}};
-$('#itemFamily').innerHTML='<option value="">Aucune</option>'+FAMILY.map(f=>`<option value="${f.kind}">${esc(f.name)}</option>`).join('');$('#itemZone').onchange=()=>{const cur=$('#itemCategory').value;fillCategorySelect(catsForZone($('#itemZone').value||'C').includes(cur)?cur:'','amb')};$('#itemFamily').onchange=$('#itemVariant').oninput=syncVariantUI;$('#itemName').oninput=()=>{nameTouched=true};
-$('#cancelItemBtn').onclick=$('#closeItemBtn').onclick=()=>$('#itemDialog').close();
-$('#settingsBtn').onclick=()=>{$('#verifyDays').value=verifyDays();renderVerifList();renderCats();$('#settingsDialog').showModal()};$('#closeSettingsBtn').onclick=()=>$('#settingsDialog').close();
-$('#addMagCatBtn').onclick=()=>{const v=$('#newMagCatInput').value.trim();if(!v)return;if(magPlaces().some(c=>norm(c)===norm(v))){toast('Cette catégorie existe déjà.');return}
- state.magPlaces.push(v);$('#newMagCatInput').value='';save();renderCats();toast('Catégorie ajoutée')};
-function dueNow(kind,v){const r=vehRec(kind,v);r.dueBase=ymd(new Date(Date.now()-864e5));r.delay=null;r.nagAt=null}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-vdue]');if(!b)return;dueNow(b.dataset.kind,b.dataset.vdue);save();toast(b.dataset.vdue+' : vérification à faire au plus tôt')});
-function renderVerifList(){
- const btn=(k,t)=>`<button type="button" class="secondary" data-dueall="${k}" style="width:100%;margin-top:8px">${t}</button>`;
- $('#verifList').innerHTML=btn('amb','Vérifier toutes les ambulances')+btn('vsl','Vérifier tous les VSL / Taxi');
- $$('[data-dueall]').forEach(b=>b.onclick=()=>{const k=b.dataset.dueall,label=k==='amb'?'toutes les ambulances':'tous les VSL / Taxi';if(!confirm('Mettre '+label+' en « à vérifier au plus tôt » ?'))return;(k==='amb'?ambulanceNames():vslNames()).forEach(v=>dueNow(k,v));save();toast('Vérification demandée pour '+label)});
+// Gestion des cycles dans leur onglet ; les absences sont gérées dans leur onglet dédié.
+function renderCycles(){const sel=$("activeCycle");if(sel){sel.innerHTML=data.cycles.map(c=>`<option value="${esc(c.id)}" ${c.id===data.activeCycleId?"selected":""}>${esc(c.name)} (${c.start} → ${c.end})</option>`).join("");sel.value=activeCycle()?.id||""}const list=$("cyclesList");if(list)list.innerHTML=data.cycles.map(c=>`<div class="week-card"><div class="week-card-head"><b>${esc(c.name)}</b><span>${c.start} → ${c.end}</span></div><div class="button-row"><button class="secondary" data-cycle-select="${esc(c.id)}">Sélectionner</button><button class="secondary" data-cycle-edit="${esc(c.id)}">Modifier</button><button class="danger" data-cycle-delete="${esc(c.id)}">Supprimer</button></div></div>`).join("")||'<p class="muted">Aucun cycle créé.</p>';}
+function setCycleEndFromStart(){const start=$("cycleStart").value;if(!start)return;const d=new Date(start+"T12:00:00");d.setDate(d.getDate()+(Number($("cycleWeeks").value)||4)*7-1);$("cycleEnd").value=isoLocal(d)}
+function clearCycleForm(){editingCycleId=null;$("cycleName").value="Cycle "+(data.cycles.length+1);$("cycleWeeks").value="4";$("cycleStart").value="";$("cycleEnd").value=""}
+$("cycleStart").addEventListener("change",setCycleEndFromStart);$("cycleWeeks").addEventListener("change",setCycleEndFromStart);
+$("saveCycle").onclick=()=>{const start=$("cycleStart").value,end=$("cycleEnd").value,name=$("cycleName").value.trim()||`Cycle ${data.cycles.length+1}`;if(!start||!end||end<start){alert("Vérifie les dates de début et de fin du cycle.");return}const c={id:editingCycleId||String(Date.now()),name,start,end};if(editingCycleId)data.cycles=data.cycles.map(x=>x.id===editingCycleId?c:x);else data.cycles.push(c);data.cycles.sort((a,b)=>a.start.localeCompare(b.start));data.activeCycleId=c.id;clearCycleForm();persist()};
+$("activeCycle")?.addEventListener("change",e=>{data.activeCycleId=e.target.value;persist()});$("cyclesList")?.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const c=data.cycles.find(x=>x.id===(b.dataset.cycleSelect||b.dataset.cycleEdit||b.dataset.cycleDelete));if(!c)return;if(b.dataset.cycleSelect){data.activeCycleId=c.id;persist()}else if(b.dataset.cycleEdit){editingCycleId=c.id;$("cycleName").value=c.name;$("cycleStart").value=c.start;$("cycleEnd").value=c.end;$("cycleWeeks").value=(Math.round((new Date(c.end+"T12:00:00")-new Date(c.start+"T12:00:00"))/86400000)+1)<=28?"4":"5";$("cycleName").focus()}else if(b.dataset.cycleDelete&&confirm("Supprimer ce cycle ? Les journées ne seront pas supprimées.")){data.cycles=data.cycles.filter(x=>x.id!==c.id);if(data.activeCycleId===c.id)data.activeCycleId=data.cycles[0]?.id||null;persist()}});
+function shiftMonth(delta){const d=new Date($("homeMonth").value+"-01T12:00:00");d.setMonth(d.getMonth()+delta);$("homeMonth").value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;render()}$("prevMonth").onclick=()=>shiftMonth(-1);$("nextMonth").onclick=()=>shiftMonth(1);
+const settingMap={sBase:"base",sRate:"rate",sSeniority:"seniority",sOt25:"ot25",sOt50:"ot50",sNonMaj:"nonMaj",sPlt:"plt",sPext:"pext",sAs:"as",sGpj:"gpj",sDimfer:"dimfer",sMajHjf:"majHjf",sDep12:"dep12",sCpDed:"cpDed",sCpPay:"cpPay",sThreshold:"threshold",sThreshold150:"threshold150",sJfReduction:"jfReduction",sCpReduction:"cpReduction",sLeaveHours:"leaveHours",sLeaveDays:"leaveDays",sDisability:"disability",sHealth:"health",sRet1:"ret1",sRet2:"ret2",sRet3:"ret3",sDialogue:"dialogue",sCsg1:"csg1",sCsg2:"csg2",sHsExempt:"hsExempt"};function loadSettings(){Object.entries(settingMap).forEach(([id,k])=>{if($(id))$(id).value=data.settings[k]})}
+$("saveSettings").onclick=()=>{Object.entries(settingMap).forEach(([id,k])=>data.settings[k]=val(id));persist();alert("Paramètres enregistrés.")};$("resetSettings").onclick=()=>{if(confirm("Remettre les paramètres de SALAIRE - REF ?")){data.settings={...Core.DEFAULTS};loadSettings();persist()}};
+$("routePhoto").addEventListener("change",e=>{const f=e.target.files?.[0];if(!f)return;const url=URL.createObjectURL(f);$("routePreview").innerHTML=`<img alt="Aperçu du carnet de route" src="${url}"><p>${esc(f.name)} · aperçu temporaire</p>`;$("routePreview").classList.remove("hidden")});$("routeToCalendar").onclick=()=>switchTab("calendar");
+function renderPlanningPhoto(){const wrap=$("planningPhotoView");if(!wrap)return;if(data.planningPhoto){wrap.innerHTML=`<img alt="Photo du planning mensuel" src="${data.planningPhoto}"><p>Photo enregistrée sur cet appareil</p>`;wrap.classList.remove("hidden");$("planningPhotoDelete").classList.remove("hidden")}else{wrap.innerHTML="";wrap.classList.add("hidden");$("planningPhotoDelete").classList.add("hidden")}}
+$("planningPhotoInput").addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;try{const img=await createImageBitmap(file),scale=Math.min(1,1800/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);data.planningPhoto=canvas.toDataURL("image/jpeg",0.78);persist();renderPlanningPhoto();}catch(err){alert("Impossible de lire cette image.")}finally{e.target.value=""}});
+$("planningPhotoDelete").onclick=()=>{if(confirm("Supprimer la photo du planning enregistrée ?")){delete data.planningPhoto;persist();renderPlanningPhoto()}};renderPlanningPhoto();
+function download(name,blob){const a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}$("exportJson").onclick=()=>download("SALAIRE_Ambulancier_sauvegarde.json",new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));$("importJson").onchange=async e=>{try{const v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v.days)||!v.settings)throw Error();data={...defaultData(),...v,settings:{...Core.DEFAULTS,...v.settings},cycles:v.cycles||data.cycles,absences:v.absences||[]};persist();loadSettings();alert("Sauvegarde importée.")}catch{alert("Fichier JSON invalide ou incomplet.")}finally{e.target.value=""}};$("clearAll").onclick=()=>{if(confirm("Effacer toutes les journées, cycles, absences et réglages enregistrés sur cet appareil ?")){data=defaultData();loadSettings();clearCycleForm();persist()}};
+function excelXml(){const r=compute(),c=activeCycle(),days=[["Date","Type","Début","Fin","Pause min","TTE h","Repas","Jour férié","Dépassement 12 h","Note"],...cycleDays(c).map(d=>[d.date,dayStatus(d),d.start,d.end,d.break,d.tte,d.meal||"",holidayFor(d.date),Math.max(0,(Number(d.tte)||0)-12),d.note||""])],sim=[["Rubrique","Montant / heures"],["Salaire brut",r.gross],["Cotisations estimées",r.totalDeductions],["Repas ext. hors brut",r.reimbursement],["Net estimé",r.net],["Heures HS 25 %",r.ot25Hours],["Heures HS 50 %",r.ot50Hours],["Heures non majorées",r.nonMajHours]];const x=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");const sheet=(n,rows)=>`<Worksheet ss:Name="${n}"><Table>${rows.map(row=>"<Row>"+row.map(v=>`<Cell><Data ss:Type="${typeof v==="number"?"Number":"String"}">${x(v)}</Data></Cell>`).join("")+"</Row>").join("")}</Table></Worksheet>`;return `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">${sheet("Journées",days)}${sheet("Simulation",sim)}</Workbook>`}$("exportExcel").onclick=()=>download("SALAIRE_Ambulancier_cycle.xls",new Blob([excelXml()],{type:"application/vnd.ms-excel;charset=utf-8"}));$("printPdf").onclick=()=>window.print();$("exportPdfSettings").onclick=()=>{switchTab("calendar");window.print()};$("themeToggle").onclick=()=>{document.documentElement.classList.toggle("light");localStorage.setItem("salaryTheme",document.documentElement.classList.contains("light")?"light":"dark")};
+// Calculatrice : estimation du salaire en ajoutant des heures à chaque semaine restante.
+const calcOverlay=$("calculatorOverlay");
+let calcCycleAmounts=null,calcCycleDisplay="gross";
+function showCycleAmount(kind){
+  if(!calcCycleAmounts)return;
+  calcCycleDisplay=kind;
+  $("calcShowGross").classList.toggle("selected",kind==="gross");
+  $("calcShowNet").classList.toggle("selected",kind==="net");
+  const amount=kind==="gross"?calcCycleAmounts.gross:calcCycleAmounts.net;
+  $("calcResult").innerHTML=`Estimation du ${kind==="gross"?"brut":"net"} à la fin du cycle<br><strong>${money(amount)}</strong><br><span class="smalltext">Cycle : ${esc(calcCycleAmounts.cycleName)} · ${calcCycleAmounts.weeks} semaine(s) restante(s) · ${calcCycleAmounts.hoursPerWeek.toLocaleString("fr-FR")} h/semaine · ${calcCycleAmounts.totalHours.toLocaleString("fr-FR")} h ajoutées au total</span>`;
 }
-$('#verifyDays').onchange=()=>{state.settings.verifyDays=Math.min(365,Math.max(1,Number($('#verifyDays').value)||30));$('#verifyDays').value=state.settings.verifyDays;save();renderVerifList();toast('Délai de vérification enregistré')};
-$$('[data-vd]').forEach(b=>b.onclick=()=>{state.settings.verifyDays=Number(b.dataset.vd);$('#verifyDays').value=b.dataset.vd;save();toast('Délai de vérification enregistré')});
-$('#addCatBtn').onclick=()=>{const v=$('#newCatInput').value.trim(),a=$('#newCatAmb').checked,w=$('#newCatVsl').checked;if(!v)return;
- if(!a&&!w){toast('Choisissez Ambulance et/ou VSL / Taxi.');return}
- if(allCatNames().some(c=>norm(c)===norm(v))){toast('Cette catégorie existe déjà.');return}
- if(a)insertCat(state.categories,v);if(w)insertCat(state.vslGroups,v);$('#newCatInput').value='';save();renderCats();toast('Catégorie ajoutée')};
-$('#themeBtn').onclick=()=>{document.body.classList.toggle('light');localStorage.setItem('inventaire-theme',document.body.classList.contains('light')?'light':'dark')};
-$('#itemDialog').addEventListener('close',()=>{if(!$('#editId').value){$('#itemForm').reset()}});
-(async()=>{try{seed=await loadSeed();const raw=localStorage.getItem(STORE);if(raw&&JSON.parse(raw).seedVersion!==seed.version){localStorage.setItem(STORE+'-ancienne-liste',raw);localStorage.removeItem(STORE)}const raw2=localStorage.getItem(STORE);if(raw2){const d=JSON.parse(raw2);state={items:Array.isArray(d.items)?d.items:seed.items.map(x=>({...x})),zones:Array.isArray(d.zones)?d.zones:[...seed.zones],history:Array.isArray(d.history)?d.history:[],categories:Array.isArray(d.categories)?d.categories:null,magPlaces:Array.isArray(d.magPlaces)?d.magPlaces:null,magasin:Array.isArray(d.magasin)?d.magasin:null,vslInfo:Array.isArray(d.vslInfo)?d.vslInfo:null,vslGroups:Array.isArray(d.vslGroups)?d.vslGroups:null,vslSeeded:!!d.vslSeeded,ambInfo:Array.isArray(d.ambInfo)?d.ambInfo:null,shopping:Array.isArray(d.shopping)?d.shopping:null,settings:d.settings&&typeof d.settings==='object'?d.settings:null,vehChecks:d.vehChecks&&typeof d.vehChecks==='object'?d.vehChecks:null,verifyStart:d.verifyStart||null,verifyV2:!!d.verifyV2,verifyV3:!!d.verifyV3,noteV:!!d.noteV,catV2:!!d.catV2}}else{state={items:seed.items.map(x=>({...x})),zones:[...seed.zones],history:[]}}dropZone('A3 - SS/C');fixNames();ensureCats();save();if(localStorage.getItem('inventaire-theme')==='light')document.body.classList.add('light');initFilters();render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){document.querySelector('main').innerHTML='<div class="empty">Impossible de charger les données initiales. Vérifie que le fichier inventory-seed.json est présent avec l’application.</div>';console.error(e)}})();
-
-$('#closeTransferBtn').onclick=()=>$('#transferDialog').close();$('#cancelTransferBtn').onclick=()=>$('#transferDialog').close();
-setTimeout(checkReminder,2500);setTimeout(checkVerify,3000);
+$("calculatorToggle").onclick=()=>{calcOverlay.classList.remove("hidden");const c=activeCycle(),weeks=remainingCycleWeekEnds(c);$("calcMissingWeeks").textContent=String(weeks.length);$("calcExtraHours").focus()};
+$("calculatorClose").onclick=()=>calcOverlay.classList.add("hidden");calcOverlay.addEventListener("click",e=>{if(e.target===calcOverlay)calcOverlay.classList.add("hidden")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")calcOverlay.classList.add("hidden")});
+function calculateCycleAmount(kind){
+  const c=activeCycle();
+  if(!c){alert("Crée ou sélectionne d'abord un cycle dans l'onglet Cycles.");return}
+  const raw=$("calcExtraHours").value;
+  const hours=Number(raw);
+  if(raw===""||!Number.isFinite(hours)||hours<0){alert("Saisis le nombre d'heures souhaité par semaine (0 ou plus).");$("calcExtraHours").focus();return}
+  const weeks=remainingCycleWeekEnds(c);
+  if(!weeks.length){alert("Aucune semaine ne reste dans ce cycle. Vérifie le cycle sélectionné ou sa date de fin.");return}
+  const estimate=compute(c,hours);
+  calcCycleAmounts={hoursPerWeek:hours,weeks:weeks.length,totalHours:hours*weeks.length,gross:estimate.gross,net:estimate.net,cycleName:c.name};
+  showCycleAmount(kind);
+}
+$("calcShowGross").onclick=()=>calculateCycleAmount("gross");
+$("calcShowNet").onclick=()=>calculateCycleAmount("net");
+$("calcRun").onclick=()=>calculateCycleAmount(calcCycleDisplay);
+$("settingsToggle").onclick=()=>switchTab("settings");if(localStorage.getItem("salaryTheme")==="light")document.documentElement.classList.add("light");
+setInterval(()=>{if($("homeMonth").value===today().slice(0,7))renderCalendar();},60000);
+const now=new Date();$("homeMonth").value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;$("homeMonth").onchange=render;$("activeCycle")?.addEventListener("change",()=>render());loadSettings();clearCycleForm();updateDayAbsenceFields();render();renderPlanningPhoto();if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+})();
